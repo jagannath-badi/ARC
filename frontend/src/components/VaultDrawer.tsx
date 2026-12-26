@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -9,39 +9,34 @@ import {
   MessageSquare,
   BookmarkPlus,
   Clock,
-  UserCheck,
-  UploadCloud,
   FileText,
   AlertCircle,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 import {
-  fetchVaultSessions,
-  fetchSessionDetail,
-  saveCurrentSession,
-  deleteVaultSession,
-  ingestVaultDocument,
+  saveSessionToStorage,
   type SessionSummary,
-  type SessionDetail,
-  type OperatorUser,
-} from '../api';
+} from '../utils/sessionStorage';
+import type { SessionArtifact } from '../api';
 import type { DisplayMessage } from './DiagnosticFeed';
 
 export interface VaultDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  currentUser: OperatorUser | null;
   currentMessages: DisplayMessage[];
   currentDutImage: string | null;
-  onRestoreSession: (session: {
-    messages: DisplayMessage[];
-    dutImage: string | null;
-    sessionId: string;
-  }) => void;
-  onOpenAuthModal: () => void;
-  onSessionsChange?: (count: number) => void;
-  vaultConceptsCount?: number;
-  onConceptsChange?: (newCount: number) => void;
+  activeSessionId: string | null;
+  isGenerating: boolean;
+  sessionArtifacts?: SessionArtifact[];
+  activeArtifactId?: string | null;
+  onSelectArtifact?: (id: string) => void;
+  onEjectArtifact?: (id: string) => void;
+  savedSessions: SessionSummary[];
+  isLoadingSessions: boolean;
+  onRestoreSession: (session: SessionSummary) => Promise<boolean>;
+  onDeleteSession: (event: React.MouseEvent, id: string) => Promise<void>;
+  onArchiveStart: () => (savedId: string) => boolean;
 }
 
 function formatRelativeTime(isoString: string): string {
@@ -65,54 +60,33 @@ function formatRelativeTime(isoString: string): string {
 export const VaultDrawer: React.FC<VaultDrawerProps> = ({
   isOpen,
   onClose,
-  currentUser,
   currentMessages,
   currentDutImage,
+  activeSessionId,
+  isGenerating,
+  sessionArtifacts = [],
+  activeArtifactId = null,
+  onSelectArtifact,
+  onEjectArtifact,
+  savedSessions: sessions,
+  isLoadingSessions: isLoading,
   onRestoreSession,
-  onOpenAuthModal,
-  onSessionsChange,
-  vaultConceptsCount = 0,
-  onConceptsChange,
+  onDeleteSession,
+  onArchiveStart,
 }) => {
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
-  const [uploadSuccessMsg, setUploadSuccessMsg] = useState<string | null>(null);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
   const [actionSessionId, setActionSessionId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const docInputRef = useRef<HTMLInputElement>(null);
-
-  const loadSessions = useCallback(async () => {
-    if (!currentUser) {
-      setSessions([]);
-      onSessionsChange?.(0);
-      return;
-    }
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      const data = await fetchVaultSessions();
-      setSessions(data);
-      onSessionsChange?.(data.length);
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to load archived sessions.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentUser, onSessionsChange]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const timer = setTimeout(() => {
-      void loadSessions();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [isOpen, loadSessions]);
+  const latest = currentMessages.at(-1);
+  const waitingForOutput = isGenerating &&
+    (latest?.role !== 'assistant' || (!latest.content.trim() && !latest.blocks?.length));
+  const canSave = !isSaving && !waitingForOutput && Boolean(currentMessages.length || currentDutImage);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !e.defaultPrevented && !e.isComposing && !e.repeat) {
+        e.preventDefault();
         onClose();
       }
     };
@@ -121,17 +95,12 @@ export const VaultDrawer: React.FC<VaultDrawerProps> = ({
   }, [isOpen, onClose]);
 
   const handleArchiveCurrent = async () => {
-    if (!currentUser) {
-      onOpenAuthModal();
-      return;
-    }
-    if (currentMessages.length === 0 && !currentDutImage) {
-      setErrorMessage('No active session telemetry to archive.');
-      return;
-    }
+    if (!canSave) return;
 
     setIsSaving(true);
+    const finishArchive = onArchiveStart();
     setErrorMessage(null);
+    setSaveSuccessMsg(null);
     try {
       let persistentDutImage: string | null = currentDutImage;
       if (currentDutImage && currentDutImage.startsWith('blob:')) {
@@ -149,19 +118,38 @@ export const VaultDrawer: React.FC<VaultDrawerProps> = ({
         }
       }
 
-      const saved: SessionDetail = await saveCurrentSession({
+      const saved = await saveSessionToStorage({
+        id: activeSessionId ?? undefined,
         dut_image: persistentDutImage,
+        active_artifact_id: activeArtifactId,
+        artifacts: sessionArtifacts,
         messages: currentMessages.map((m) => ({
           id: m.id,
           role: m.role,
           content: m.content,
-          metadata: m.metadata,
+          ...(m.imageArtifactIds?.length ? { imageArtifactIds: m.imageArtifactIds } : {}),
+          ...(m.blocks && m.blocks.length > 0 ? { blocks: m.blocks } : {}),
+          ...(m.notices && m.notices.length > 0 ? { notices: m.notices } : {}),
+          // A snapshot cannot resume the stream or certify its provisional text.
+          metadata: isGenerating && m === latest && !m.metadata?.completion_state
+            ? { ...m.metadata, status: 'error', completion_state: 'interrupted' }
+            : m.metadata,
         })),
       });
-      await loadSessions();
+      if (!finishArchive(saved.id)) return;
       setErrorMessage(null);
       setActionSessionId(saved.id);
-      setTimeout(() => setActionSessionId(null), 2000);
+      if (saved.persistence_status === 'volatile_memory') {
+        setSaveSuccessMsg('Session saved in volatile memory (durable browser storage unavailable).');
+      } else if (saved.persistence_status === 'local_storage') {
+        setSaveSuccessMsg('Saved a limited snapshot. Full messages and attachments may be lost after reload.');
+      } else {
+        setSaveSuccessMsg('Chat saved locally.');
+      }
+      setTimeout(() => {
+        setActionSessionId(null);
+        setSaveSuccessMsg(null);
+      }, 2500);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to archive run.');
     } finally {
@@ -173,18 +161,8 @@ export const VaultDrawer: React.FC<VaultDrawerProps> = ({
     setActionSessionId(sess.id);
     setErrorMessage(null);
     try {
-      const detail = await fetchSessionDetail(sess.id);
-      onRestoreSession({
-        messages: detail.messages.map((m, idx) => ({
-          id: m.id || `restored-${idx}`,
-          role: m.role,
-          content: m.content,
-          metadata: m.metadata as DisplayMessage['metadata'],
-        })),
-        dutImage: detail.dut_image,
-        sessionId: detail.id,
-      });
-      onClose();
+      if (await onRestoreSession(sess)) onClose();
+      else setErrorMessage('Unable to restore this session.');
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to load session details.');
     } finally {
@@ -193,43 +171,15 @@ export const VaultDrawer: React.FC<VaultDrawerProps> = ({
   };
 
   const handleDeleteSession = async (e: React.MouseEvent, sessionId: string) => {
-    e.stopPropagation();
-    if (!window.confirm('Delete this archived study session?')) return;
     setActionSessionId(sessionId);
-    setErrorMessage(null);
     try {
-      await deleteVaultSession(sessionId);
-      const updated = sessions.filter((s) => s.id !== sessionId);
-      setSessions(updated);
-      onSessionsChange?.(updated.length);
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to delete session.');
+      await onDeleteSession(e, sessionId);
     } finally {
       setActionSessionId(null);
     }
   };
 
-  const handleDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploadingDoc(true);
-    setErrorMessage(null);
-    setUploadSuccessMsg(null);
-    try {
-      const res = await ingestVaultDocument(file);
-      setUploadSuccessMsg(`Indexed ${file.name} (+${res.chunks_indexed} chunks)`);
-      if (onConceptsChange) {
-        onConceptsChange(vaultConceptsCount + res.chunks_indexed);
-      }
-      setTimeout(() => setUploadSuccessMsg(null), 3000);
-    } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to ingest document.');
-    } finally {
-      setIsUploadingDoc(false);
-      e.target.value = '';
-    }
-  };
+  const activeArtifacts = sessionArtifacts.filter((a) => a.availability === 'accessible');
 
   return (
     <AnimatePresence>
@@ -241,37 +191,35 @@ export const VaultDrawer: React.FC<VaultDrawerProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#030705]/60 backdrop-blur-[6px]"
             onClick={onClose}
           />
 
           {/* Slide-over Knowledge Vault Drawer */}
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="arc-vault-drawer-title"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full sm:w-[440px] h-full bg-[#0B0D1D]/85 backdrop-blur-2xl [-webkit-backdrop-filter:blur(24px)] border-l border-white/[0.10] shadow-drawer flex flex-col text-[#F4F6FB]"
+            className="relative z-10 w-full sm:w-[440px] h-full bg-[#141915]/95 backdrop-blur-2xl [-webkit-backdrop-filter:blur(24px)] border-l border-[#2a3a2e] shadow-2xl flex flex-col text-[#e5eae1]"
           >
             {/* Header */}
-            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/[0.08] bg-white/[0.02] flex items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#2a3a2e] bg-[#080f0c]/30 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.10] backdrop-blur-md flex items-center justify-center text-[#2B3BFF] shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#18251c] border border-[#344638] flex items-center justify-center text-[#b9df83] shrink-0">
                   <Layers className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                    <h2 className="text-xs font-mono font-bold tracking-wider uppercase text-[#F4F6FB] truncate">
-                      Knowledge Vault
+                    <h2 id="arc-vault-drawer-title" className="text-xs font-mono font-bold tracking-wider text-[#e5eae1] truncate">
+                      Vault
                     </h2>
-                    {vaultConceptsCount > 0 && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.10] text-[#35FEE4] font-semibold shrink-0">
-                        {vaultConceptsCount} CHUNKS
-                      </span>
-                    )}
                   </div>
-                  <p className="text-[11px] text-[#94A3B8] font-mono truncate">
-                    Documents & session context
+                  <p className="text-[11px] text-[#a0afa1] font-mono truncate">
+                    Saved chats and session images
                   </p>
                 </div>
               </div>
@@ -279,53 +227,15 @@ export const VaultDrawer: React.FC<VaultDrawerProps> = ({
               <button
                 onClick={onClose}
                 type="button"
-                className="p-2 rounded-lg text-[#94A3B8] hover:text-[#F4F6FB] bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.14] transition-all duration-150 min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none shrink-0"
+                aria-label="Close Knowledge Vault drawer"
+                className="ib hv shrink-0"
                 title="Close drawer (Esc)"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
-            {/* Document Ingestion Quick Zone */}
-            <div className="p-4 border-b border-white/[0.08] bg-white/[0.015]">
-              <input
-                id="vault-document-upload-input"
-                name="vault-doc"
-                type="file"
-                ref={docInputRef}
-                onChange={handleDocUpload}
-                accept="application/pdf,text/plain,text/markdown,.pdf,.txt,.md"
-                aria-label="Upload document to Knowledge Vault"
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => docInputRef.current?.click()}
-                disabled={isUploadingDoc}
-                className="w-full p-3 rounded-xl border border-dashed border-white/[0.12] hover:border-white/[0.25] bg-white/[0.03] hover:bg-white/[0.07] backdrop-blur-md transition-all flex items-center justify-center gap-2.5 text-xs font-mono text-[#94A3B8] hover:text-[#35FEE4] cursor-pointer focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none"
-              >
-                {isUploadingDoc ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin text-[#35FEE4]" />
-                    <span className="text-[#35FEE4]">Indexing document into vault…</span>
-                  </>
-                ) : (
-                  <>
-                    <UploadCloud className="w-4 h-4 text-[#2B3BFF]" />
-                    <span>Upload & index document (.PDF, .TXT, .MD)</span>
-                  </>
-                )}
-              </button>
-
-              {uploadSuccessMsg && (
-                <div className="mt-2 text-[11px] font-mono text-[#35FEE4] bg-emerald-950/40 border border-emerald-800/50 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#35FEE4]" />
-                  <span>{uploadSuccessMsg}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Content Body: Sessions & Management */}
+            {/* Content Body */}
             <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 diagnostic-feed-scrollbar">
               {errorMessage && (
                 <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-800/50 text-rose-300 text-xs font-mono flex items-center gap-2">
@@ -334,154 +244,210 @@ export const VaultDrawer: React.FC<VaultDrawerProps> = ({
                 </div>
               )}
 
-              {!currentUser ? (
-                /* Guest Mode Card */
-                <div className="p-5 rounded-2xl bg-white/[0.035] backdrop-blur-md border border-white/[0.09] flex flex-col items-center text-center gap-3 my-auto shadow-card">
-                  <div className="w-12 h-12 rounded-xl bg-white/[0.04] border border-white/[0.10] flex items-center justify-center text-[#35FEE4]">
-                    <UserCheck className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#F4F6FB]">
-                      Sign In to Sync Sessions
-                    </h3>
-                    <p className="text-[11px] text-[#94A3B8] mt-1 leading-relaxed">
-                      Authenticate to archive study notes, problem sets, diagrams, and recall past multi-turn learning sessions.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenAuthModal();
-                    }}
-                    className="mt-2 w-full py-2 rounded-xl bg-gradient-to-r from-[#4F5DFF]/25 via-[#7C88FF]/20 to-[#35FEE4]/25 hover:from-[#4F5DFF]/35 hover:to-[#35FEE4]/35 active:scale-[0.98] text-[#F4F6FB] font-mono text-xs uppercase tracking-wider font-semibold transition-all backdrop-blur-xl border border-white/[0.18] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)] cursor-pointer focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none"
-                  >
-                    Sign In / Register
-                  </button>
+              {saveSuccessMsg && (
+                <div className="p-2 rounded-xl bg-emerald-950/40 border border-emerald-800/50 text-emerald-300 text-xs font-mono flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                  <span>{saveSuccessMsg}</span>
                 </div>
-              ) : (
-                <>
-                  {/* Archive Current Session Button */}
-                  <button
-                    type="button"
-                    onClick={handleArchiveCurrent}
-                    disabled={isSaving || (currentMessages.length === 0 && !currentDutImage)}
-                    className={`w-full p-3 rounded-xl border font-mono text-xs flex items-center justify-between transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none ${
-                      currentMessages.length > 0 || currentDutImage
-                        ? 'bg-white/[0.05] hover:bg-white/[0.09] backdrop-blur-md border-white/[0.12] hover:border-white/[0.20] text-[#F4F6FB] cursor-pointer shadow-xs'
-                        : 'bg-white/[0.02] border-white/[0.06] text-[#64748B] cursor-not-allowed'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      {isSaving ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-[#35FEE4]" />
-                      ) : (
-                        <BookmarkPlus className="w-4 h-4 text-[#2B3BFF]" />
-                      )}
-                      <span className="font-semibold uppercase tracking-wider">
-                        {isSaving ? 'SAVING SESSION...' : 'SAVE CURRENT SESSION'}
-                      </span>
-                    </div>
-                    <span className="text-[10px] text-[#94A3B8] flex items-center gap-1">
-                      {currentDutImage && <Camera className="w-2.5 h-2.5 text-[#35FEE4]" />}
-                      {currentMessages.length} msgs
-                    </span>
-                  </button>
+              )}
 
-                  {/* Sessions List */}
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[10px] font-mono text-[#64748B] uppercase tracking-wider px-1">
-                      SAVED SESSIONS ({sessions.length})
-                    </span>
+              {/* Active Session Artifacts Section */}
+              <div className="flex flex-col gap-2">
+                <span className="text-[10px] font-mono text-[#8a9b8c] tracking-wider px-1">
+                  Session images ({activeArtifacts.length})
+                </span>
 
-                    {isLoading ? (
-                      <div className="flex flex-col items-center justify-center py-12 gap-2 text-[#64748B] font-mono text-xs">
-                        <Loader2 className="w-5 h-5 animate-spin text-[#2B3BFF]" />
-                        <span>Loading saved sessions...</span>
-                      </div>
-                    ) : sessions.length === 0 ? (
-                      <div className="p-8 rounded-2xl bg-white/[0.03] backdrop-blur-sm border border-white/[0.08] flex flex-col items-center text-center gap-2.5 my-6">
-                        <FileText className="w-8 h-8 text-[#64748B]" />
-                        <span className="text-xs font-mono font-medium text-[#F4F6FB] uppercase">
-                          No Saved Sessions
-                        </span>
-                        <p className="text-[11px] text-[#94A3B8] max-w-[240px]">
-                          Complete an analysis, then click &ldquo;Save Current Session&rdquo; to store it in your workspace.
-                        </p>
-                      </div>
-                    ) : (
-                      sessions.map((sess) => {
-                        const isBusy = actionSessionId === sess.id;
-                        return (
-                          <div
-                            key={sess.id}
-                            tabIndex={0}
-                            role="button"
-                            aria-label={`Restore session: ${sess.title || 'Untitled Session'}`}
-                            onClick={() => handleLoadSession(sess)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                handleLoadSession(sess);
-                              }
-                            }}
-                            className="group p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] backdrop-blur-md border border-white/[0.08] hover:border-white/[0.16] transition-all duration-150 cursor-pointer flex flex-col gap-2 shadow-xs focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <h4 className="text-xs font-medium text-[#F4F6FB] group-hover:text-[#35FEE4] transition-colors line-clamp-1 font-mono">
-                                {sess.title}
-                              </h4>
+                {activeArtifacts.length === 0 ? (
+                  <div className="p-3.5 rounded-xl bg-[#080f0c]/45 border border-[#2a3a2e] text-xs font-mono text-[#a0afa1] flex items-center gap-2.5">
+                    <FileText className="w-4 h-4 text-[#8a9b8c] shrink-0" />
+                    <span>No active images.</span>
+                  </div>
+                ) : (
+                  activeArtifacts.map((art) => {
+                    const isSelected = activeArtifactId === art.id;
+                    return (
+                      <div
+                        key={art.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelectArtifact?.(art.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectArtifact?.(art.id);
+                          }
+                        }}
+                        className={`p-3 rounded-xl border transition-all duration-150 cursor-pointer flex flex-col gap-1.5 focus-visible:ring-2 focus-visible:ring-[#72cfd0] focus-visible:outline-none ${
+                          isSelected
+                            ? 'bg-[#18251c] border-[#72cfd0]/45 text-[#e5eae1]'
+                            : 'bg-[#080f0c]/45 hover:bg-[#18251c]/70 border-[#2a3a2e] text-[#a0afa1]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-[#141915] border border-[#344638] text-[#72cfd0] shrink-0">
+                              {art.type.toUpperCase()}
+                            </span>
+                            <span className="text-xs font-medium font-mono truncate text-[#e5eae1]">
+                              {art.name}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {onEjectArtifact && (
                               <button
                                 type="button"
-                                onClick={(e) => handleDeleteSession(e, sess.id)}
-                                className="text-[#64748B] hover:text-rose-400 p-1 rounded hover:bg-rose-950/40 transition-colors"
-                                title="Delete archived session"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onEjectArtifact(art.id);
+                                }}
+                                aria-label={`Remove ${art.name} from context`}
+                                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#8a9b8c] hover:text-[#e8a05a] p-1 rounded-lg hover:bg-[#18251c] transition-colors ml-1 cursor-pointer"
+                                title="Remove image from context"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
-                            </div>
-
-                            <div className="flex items-center justify-between text-[10px] font-mono text-[#64748B]">
-                              <div className="flex items-center gap-2">
-                                <span className="flex items-center gap-1">
-                                  <Clock className="w-3 h-3 text-[#64748B]" />
-                                  <span>{formatRelativeTime(sess.updated_at)}</span>
-                                </span>
-                                <span className="flex items-center gap-1 bg-white/[0.04] px-1.5 py-0.5 rounded text-[#94A3B8] border border-white/[0.08]">
-                                  <MessageSquare className="w-2.5 h-2.5 text-[#2B3BFF]" />
-                                  {sess.message_count}
-                                </span>
-                              </div>
-
-                              <div className="flex items-center gap-1.5">
-                                {sess.has_dut && (
-                                  <span className="flex items-center gap-1 text-[9px] font-semibold text-[#35FEE4] bg-[#35FEE4]/10 border border-[#35FEE4]/25 px-1.5 py-0.5 rounded">
-                                    <Camera className="w-2.5 h-2.5" />
-                                    SCOPE
-                                  </span>
-                                )}
-                                <span className="text-[10px] text-[#35FEE4] group-hover:underline flex items-center gap-0.5">
-                                  {isBusy ? (
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                  ) : (
-                                    <span>Restore →</span>
-                                  )}
-                                </span>
-                              </div>
-                            </div>
+                            )}
                           </div>
-                        );
-                      })
-                    )}
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] font-mono text-[#8a9b8c]">
+                          <span>
+                            {(art.size / 1024).toFixed(1)} KB
+                          </span>
+                          {isSelected && (
+                            <span className="text-[#b9df83] font-semibold">Active image</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Archive Current Session Button */}
+              <button
+                type="button"
+                onClick={handleArchiveCurrent}
+                disabled={!canSave}
+                className={`w-full min-h-[44px] p-3 rounded-xl border font-mono text-xs flex items-center justify-between transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#72cfd0] focus-visible:outline-none ${
+                  canSave
+                    ? 'bg-[#18251c] hover:bg-[#223228] border-[#344638] hover:border-[#647c64] text-[#e5eae1] cursor-pointer'
+                    : 'bg-[#080f0c]/35 border-[#2a3a2e] text-[#8a9b8c] opacity-60 cursor-not-allowed'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {isSaving ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#72cfd0]" />
+                  ) : (
+                    <BookmarkPlus className="w-4 h-4 text-[#b9df83]" />
+                  )}
+                  <span className="font-semibold tracking-wider">
+                    {isSaving ? 'Saving…' : waitingForOutput ? 'Waiting for response…' : 'Save chat'}
+                  </span>
+                </div>
+                <span className="text-[10px] text-[#a0afa1] flex items-center gap-1">
+                  {currentDutImage && <Camera className="w-2.5 h-2.5 text-[#72cfd0]" />}
+                  {currentMessages.length} msgs
+                </span>
+              </button>
+
+              {/* Sessions List */}
+              <div className="flex flex-col gap-2">
+                <span className="text-[10px] font-mono text-[#8a9b8c] tracking-wider px-1">
+                  Saved chats ({sessions.length})
+                </span>
+
+                {isLoading ? (
+                  <div className="flex flex-col items-center justify-center py-12 gap-2 text-[#8a9b8c] font-mono text-xs">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#72cfd0]" />
+                    <span>Loading saved chats…</span>
                   </div>
-                </>
-              )}
+                ) : sessions.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-[#080f0c]/45 border border-[#2a3a2e] flex flex-col items-center text-center gap-2.5 my-6">
+                    <FileText className="w-8 h-8 text-[#8a9b8c]" />
+                    <span className="text-xs font-mono font-medium text-[#e5eae1]">
+                      No saved chats
+                    </span>
+                    <p className="text-[11px] text-[#a0afa1] max-w-[240px]">
+                      Start a chat, then click &ldquo;Save chat&rdquo; to store it in this browser.
+                    </p>
+                  </div>
+                ) : (
+                  sessions.map((sess) => {
+                    const isBusy = actionSessionId === sess.id;
+                    return (
+                      <div
+                        key={sess.id}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`Restore session: ${sess.title || 'Untitled Session'}`}
+                        onClick={() => handleLoadSession(sess)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleLoadSession(sess);
+                          }
+                        }}
+                        className="group p-3 rounded-xl bg-[#080f0c]/45 hover:bg-[#18251c]/75 border border-[#2a3a2e] hover:border-[#344638] transition-all duration-150 cursor-pointer flex flex-col gap-2 focus-visible:ring-2 focus-visible:ring-[#72cfd0] focus-visible:outline-none"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-medium text-[#e5eae1] group-hover:text-[#b9df83] transition-colors line-clamp-1 font-mono">
+                            {sess.title}
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteSession(e, sess.id)}
+                            aria-label={`Delete saved chat ${sess.title}`}
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#8a9b8c] hover:text-[#e8a05a] p-1 rounded-lg hover:bg-[#18251c] transition-colors cursor-pointer shrink-0"
+                            title="Delete saved chat"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] font-mono text-[#8a9b8c]">
+                          <div className="flex items-center gap-2">
+                            <span className="flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-[#8a9b8c]" />
+                              <span>{formatRelativeTime(sess.updated_at)}</span>
+                            </span>
+                            <span className="flex items-center gap-1 bg-[#141915] px-1.5 py-0.5 rounded text-[#a0afa1] border border-[#2a3a2e]">
+                              <MessageSquare className="w-2.5 h-2.5 text-[#72cfd0]" />
+                              {sess.message_count}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {sess.has_dut && (
+                              <span className="flex items-center gap-1 text-[9px] font-semibold text-[#72cfd0] bg-[#72cfd0]/10 border border-[#72cfd0]/25 px-1.5 py-0.5 rounded">
+                                <Camera className="w-2.5 h-2.5" />
+                                Image
+                              </span>
+                            )}
+                            <span className="text-[10px] text-[#b9df83] group-hover:underline flex items-center gap-0.5">
+                              {isBusy ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <span>Restore →</span>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 border-t border-white/[0.08] text-[10px] font-mono text-[#64748B] flex items-center justify-between bg-white/[0.02] flex-shrink-0">
-              <span>ARC Knowledge Subsystem</span>
-              <span className="text-[#35FEE4]">Synced Locally</span>
+            <div className="px-5 py-3 border-t border-[#2a3a2e] text-[10px] font-mono text-[#8a9b8c] flex items-center justify-between bg-[#080f0c]/30 flex-shrink-0">
+              <span className="flex items-center gap-1.5">
+                <ExternalLink className="w-3 h-3 text-[#72cfd0]" />
+                <span>Saved in this browser</span>
+              </span>
+              <span className="text-[#b9df83]">Local storage</span>
             </div>
           </motion.div>
         </div>

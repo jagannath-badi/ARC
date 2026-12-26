@@ -1,104 +1,61 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
-
-export interface FileAttachment {
-  file: File | null;
-  previewUrl: string | null;
-  name: string | null;
-  type: string | null;
-  size: number | null;
-}
-
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+import { useState, useCallback, useRef } from 'react';
+import { REQUEST_LIMITS } from '../../shared/contracts';
+import { isImageFile, MAX_FILE_SIZE_BYTES, type ImageDraft } from '../utils/imageAttachments';
 
 export function useFileAttachment({
   onFileSelect,
   onError,
-  shouldRevoke,
 }: {
-  onFileSelect?: (file: File, previewUrl: string) => void;
-  onError?: (message: string) => void;
-  shouldRevoke?: (url: string) => boolean;
-} = {}) {
-  const [attachment, setAttachment] = useState<FileAttachment>({
-    file: null,
-    previewUrl: null,
-    name: null,
-    type: null,
-    size: null,
-  });
-  const objectUrlsRef = useRef<Set<string>>(new Set());
+  onFileSelect: (file: File, previewUrl: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [attachments, setAttachments] = useState<readonly ImageDraft[]>([]);
+  const draftRef = useRef(attachments);
 
-  const clearAttachment = useCallback(() => {
-    if (attachment.previewUrl) {
-      const doRevoke = shouldRevoke ? shouldRevoke(attachment.previewUrl) : true;
-      if (doRevoke) {
-        URL.revokeObjectURL(attachment.previewUrl);
-        objectUrlsRef.current.delete(attachment.previewUrl);
-      }
-    }
-    setAttachment({
-      file: null,
-      previewUrl: null,
-      name: null,
-      type: null,
-      size: null,
-    });
-  }, [attachment.previewUrl, shouldRevoke]);
-
-  const handleFileSelect = useCallback((file: File) => {
-    const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
-    const isDoc = file.type === 'application/pdf' ||
-                  file.name.toLowerCase().endsWith('.pdf') ||
-                  file.name.toLowerCase().endsWith('.txt') ||
-                  file.name.toLowerCase().endsWith('.md');
-
-    if (!isImage && !isDoc) {
-      onError?.('Unsupported file. Use JPG/PNG/WEBP/GIF or PDF/TXT/MD notes.');
-      return;
-    }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      onError?.(`File exceeds 10 MB limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`);
-      return;
-    }
-
-    // Clear previous preview if not retained
-    if (attachment.previewUrl) {
-      const doRevoke = shouldRevoke ? shouldRevoke(attachment.previewUrl) : true;
-      if (doRevoke) {
-        URL.revokeObjectURL(attachment.previewUrl);
-        objectUrlsRef.current.delete(attachment.previewUrl);
-      }
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    objectUrlsRef.current.add(objectUrl);
-
-    setAttachment({
-      file,
-      previewUrl: objectUrl,
-      name: file.name,
-      type: file.type,
-      size: file.size,
-    });
-
-    onFileSelect?.(file, objectUrl);
-  }, [attachment.previewUrl, onFileSelect, onError, shouldRevoke]);
-
-  // Cleanup on unmount
-  const urlsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    urlsRef.current = objectUrlsRef.current;
-    return () => {
-      urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      urlsRef.current.clear();
-    };
+  const updateDraft = useCallback((next: readonly ImageDraft[]) => {
+    draftRef.current = next;
+    setAttachments(next);
   }, []);
 
-  return {
-    attachment,
-    setAttachment: handleFileSelect,
-    clearAttachment,
-    hasAttachment: attachment.file !== null,
-  };
+  const attachFiles = useCallback((files: readonly File[]) => {
+    const next = [...draftRef.current];
+    let error = '';
+    for (const file of files) {
+      if (!isImageFile(file)) {
+        error = 'Unsupported attachment. Use a JPG, PNG, WebP, or GIF image.';
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        error = 'Images must be 10 MB or smaller.';
+        continue;
+      }
+      if (next.length >= REQUEST_LIMITS.MAX_IMAGE_ATTACHMENTS) {
+        error = `Attach up to ${REQUEST_LIMITS.MAX_IMAGE_ATTACHMENTS} images per message.`;
+        break;
+      }
+      const previewUrl = URL.createObjectURL(file);
+      next.push({ file, previewUrl });
+      onFileSelect(file, previewUrl);
+    }
+    updateDraft(next);
+    if (error) onError(error);
+  }, [onError, onFileSelect, updateDraft]);
+
+  const removeAttachment = useCallback((previewUrl: string) => {
+    updateDraft(draftRef.current.filter((draft) => draft.previewUrl !== previewUrl));
+  }, [updateDraft]);
+
+  const clearAttachments = useCallback(() => updateDraft([]), [updateDraft]);
+
+  const restoreAttachments = useCallback((drafts: readonly ImageDraft[]) => {
+    if (draftRef.current.length > 0) return false;
+    updateDraft(drafts);
+    return true;
+  }, [updateDraft]);
+
+  const replaceAttachments = useCallback((drafts: readonly ImageDraft[]) => {
+    updateDraft(drafts);
+  }, [updateDraft]);
+
+  return { attachments, attachFiles, removeAttachment, clearAttachments, restoreAttachments, replaceAttachments };
 }

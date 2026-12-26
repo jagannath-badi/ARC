@@ -1,214 +1,454 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import {
-  Plus,
-  PanelLeftClose,
-  Clock,
-  MessageSquare,
-  Trash2,
-  Camera,
-  Layers,
-} from 'lucide-react';
-import type { SessionSummary } from '../api';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Trash2, Volume2, VolumeX, SlidersHorizontal, Settings, Check } from 'lucide-react';
+import type { SessionSummary } from '../utils/sessionStorage';
 import type { DisplayMessage } from './DiagnosticFeed';
+import type { VoiceState } from '../hooks/useArcVoice';
+import type { SettingsTab } from './ArcSettingsModal';
+import { ArcGeometricMark } from './ArcGeometricMark';
 
 export interface ArcSessionRailProps {
   isOpen: boolean;
+  isMobile: boolean;
   onToggle: () => void;
   onNewSession: () => void;
+  onResumeDraft?: () => void;
   currentMessages: DisplayMessage[];
-  currentDutImage: string | null;
+  currentDutImage?: string | null;
   savedSessions: SessionSummary[];
   onRestoreSession: (session: SessionSummary) => void;
   onDeleteSession: (e: React.MouseEvent, sessionId: string) => void;
   activeSessionId?: string | null;
   isLoadingSessions?: boolean;
+  // Transferred from ArcTopBar
+  vaultConceptsCount: number;
+  onToggleVault: () => void;
+  isVoiceEnabled: boolean;
+  onToggleVoice: () => void;
+  onOpenSettings: (tab: SettingsTab, trigger: HTMLElement | null) => void;
+  voiceState: VoiceState;
+  isStreaming: boolean;
+  errorMessage?: string | null;
 }
 
-function formatRelativeTime(isoString: string): string {
-  try {
-    const date = new Date(isoString);
-    const now = new Date();
-    const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
-    if (diffSec < 60) return 'Just now';
-    const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return `${diffMin}m ago`;
-    const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) return `${diffHr}h ago`;
-    const diffDay = Math.floor(diffHr / 24);
-    if (diffDay < 7) return `${diffDay}d ago`;
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  } catch {
-    return 'Recent';
-  }
+const STATUS_LABELS: Record<'idle' | 'listen' | 'proc' | 'ready' | 'err' | 'pending' | 'speaking' | 'paused', string> = {
+  idle: 'Ready',
+  listen: 'Listening',
+  proc: 'Thinking…',
+  ready: 'Done',
+  err: 'Error',
+  pending: 'Starting audio',
+  speaking: 'Speaking',
+  paused: 'Paused',
+};
+
+function mapArcStatusKey(params: {
+  voiceState: VoiceState;
+  isStreaming: boolean;
+  errorMessage?: string | null;
+}): keyof typeof STATUS_LABELS {
+  const { voiceState, isStreaming, errorMessage } = params;
+  if (voiceState === 'listening' || voiceState === 'finalizing' || voiceState === 'rearm') return 'listen';
+  if (voiceState === 'starting') return 'pending';
+  if (voiceState === 'speaking') return 'speaking';
+  if (voiceState === 'paused') return 'paused';
+  if (isStreaming || voiceState === 'waiting') return 'proc';
+  if (errorMessage) return 'err';
+  return 'idle';
 }
+
+const SidebarIcon: React.FC<{ name: 'panel' | 'plus' | 'layers' | 'sliders' | 'search' | 'chat'; size?: number }> = ({
+  name,
+  size = 20,
+}) => {
+  return (
+    <svg
+      className="ic"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {name === 'panel' && (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M9 4v16" />
+        </>
+      )}
+      {name === 'plus' && <path d="M12 5v14M5 12h14" />}
+      {name === 'layers' && (
+        <>
+          <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+          <path d="m3 13 9 5 9-5" />
+        </>
+      )}
+      {name === 'sliders' && (
+        <>
+          <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+          <circle cx="16" cy="6" r="2" />
+          <circle cx="10" cy="12" r="2" />
+          <circle cx="18" cy="18" r="2" />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </>
+      )}
+      {name === 'chat' && <path d="M4 5h16v11H9l-5 4z" />}
+    </svg>
+  );
+};
 
 export const ArcSessionRail: React.FC<ArcSessionRailProps> = ({
   isOpen,
+  isMobile,
   onToggle,
   onNewSession,
+  onResumeDraft,
   currentMessages,
-  currentDutImage,
   savedSessions,
   onRestoreSession,
   onDeleteSession,
   activeSessionId,
   isLoadingSessions,
+  vaultConceptsCount,
+  onToggleVault,
+  isVoiceEnabled,
+  onToggleVoice,
+  onOpenSettings,
+  voiceState,
+  isStreaming,
+  errorMessage,
 }) => {
+  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const [popoverPos, setPopoverPos] = useState<{ left: number; top: number }>({ left: 278, top: 80 });
+  const rtRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const indRef = useRef<HTMLDivElement>(null);
+  const wasIndVisibleRef = useRef(false);
+
+  const statusKey = mapArcStatusKey({ voiceState, isStreaming, errorMessage });
+  const statusLabel = STATUS_LABELS[statusKey];
+  const isCollapsedDesktop = !isMobile && !isOpen;
+  const isDrawerOpenMobile = isMobile && isOpen;
+
+  useEffect(() => {
+    document.body.dataset.st = statusKey;
+    const srst = document.getElementById('srst');
+    if (srst && !['idle', 'proc', 'err'].includes(statusKey)) {
+      srst.textContent = statusLabel;
+    }
+  }, [statusKey, statusLabel]);
+
+  const hasUnsavedActive = currentMessages.length > 0 && !activeSessionId;
+  const activeSavedIndex = savedSessions.findIndex((s) => s.id === activeSessionId);
+  const indicatorIndex = hasUnsavedActive ? 0 : activeSavedIndex >= 0 ? activeSavedIndex : -1;
+
+  useLayoutEffect(() => {
+    const ind = indRef.current;
+    if (!ind) return;
+    if (indicatorIndex < 0) {
+      ind.style.opacity = '0';
+      wasIndVisibleRef.current = false;
+      return;
+    }
+    const wasVisible = wasIndVisibleRef.current;
+    if (!wasVisible) ind.style.transition = 'none';
+    ind.style.transform = `translateY(${indicatorIndex * 42}px)`;
+    if (!wasVisible) {
+      void ind.offsetWidth;
+      ind.style.transition = '';
+    }
+    ind.style.opacity = '1';
+    wasIndVisibleRef.current = true;
+  }, [indicatorIndex, hasUnsavedActive, savedSessions.length]);
+
+  const openPopover = () => {
+    if (isPopoverOpen) {
+      setIsPopoverOpen(false);
+      return;
+    }
+    const r = rtRef.current?.getBoundingClientRect();
+    if (r) {
+      setPopoverPos({
+        left: isMobile ? r.left : r.right + 10,
+        top: isMobile ? r.bottom + 8 : r.top,
+      });
+    }
+    setIsPopoverOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isPopoverOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        target &&
+        !popRef.current?.contains(target) &&
+        !rtRef.current?.contains(target)
+      ) {
+        setIsPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !e.repeat) {
+        e.preventDefault();
+        setIsPopoverOpen(false);
+        rtRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isPopoverOpen]);
+
+  const handleCloseDrawerThen = (fn: () => void) => {
+    setIsPopoverOpen(false);
+    if (isMobile && isOpen) {
+      onToggle();
+    }
+    fn();
+  };
+
   return (
-    <motion.aside
-      initial={false}
-      animate={{
-        width: isOpen ? 240 : 0,
-        opacity: isOpen ? 1 : 0,
-      }}
-      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-      className={`h-full border-r border-white/[0.08] bg-[#0B0D1D]/80 backdrop-blur-xl [-webkit-backdrop-filter:blur(20px)] [box-shadow:inset_-1px_0_0_0_rgba(255,255,255,0.05)] flex flex-col flex-shrink-0 z-40 md:z-10 fixed inset-y-0 left-0 md:relative overflow-hidden select-none text-[#F4F6FB] ${
-        isOpen ? 'w-[240px]' : 'w-0 border-r-0 pointer-events-none md:pointer-events-auto'
-      }`}
-    >
-      <div className="w-[240px] h-full flex flex-col">
-        {/* Rail Header */}
-        <div className="h-12 px-3.5 border-b border-white/[0.08] flex items-center justify-between flex-shrink-0 bg-white/[0.02]">
-          <div className="flex items-center gap-2">
-            <Layers className="w-3.5 h-3.5 text-[#2B3BFF]" aria-hidden="true" />
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#F4F6FB]">
-              WORKBENCH
-            </span>
+    <>
+      <button
+        type="button"
+        className="ib mb hv"
+        id="mb"
+        aria-label="Open menu"
+        aria-expanded={isDrawerOpenMobile}
+        onClick={onToggle}
+      >
+        <SidebarIcon name="panel" />
+      </button>
+
+      <div
+        className="scrim"
+        id="sc"
+        onClick={isDrawerOpenMobile ? onToggle : undefined}
+        aria-hidden="true"
+      />
+
+      <aside
+        className="sb"
+        id="sb"
+        aria-label="ARC navigation"
+        aria-hidden={isMobile && !isOpen ? true : undefined}
+      >
+        <div className="hd">
+          <div className="brand lbl">
+            <ArcGeometricMark />
+            <div className="bn">
+              <b>ARC</b>
+              <span>Engineering Intelligence</span>
+            </div>
           </div>
           <button
             type="button"
+            className="ib hv"
+            id="tg"
             onClick={onToggle}
-            aria-label="Collapse session rail (Ctrl+B)"
-            className="p-1.5 rounded-md text-[#94A3B8] hover:text-[#F4F6FB] bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.07] hover:border-white/[0.14] focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none transition-all duration-150 cursor-pointer"
-            title="Collapse session rail (Ctrl+B)"
+            aria-label={isCollapsedDesktop ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+            aria-expanded={!isCollapsedDesktop}
+            data-tip={isCollapsedDesktop ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
+            <SidebarIcon name="panel" />
           </button>
         </div>
 
-        {/* Action: New Session Trigger */}
-        <div className="p-3 border-b border-white/[0.08] bg-transparent">
-          <button
-            type="button"
-            onClick={onNewSession}
-            aria-label="Start fresh session"
-            className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#4F5DFF]/25 via-[#7C88FF]/20 to-[#35FEE4]/25 hover:from-[#4F5DFF]/35 hover:to-[#35FEE4]/35 active:scale-[0.98] text-[#F4F6FB] text-xs font-mono font-medium flex items-center justify-center gap-2 transition-all duration-150 backdrop-blur-xl border border-white/[0.18] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)] cursor-pointer focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#35FEE4]" aria-hidden="true" />
-            <span>New Session</span>
-          </button>
-        </div>
+        <button
+          ref={rtRef}
+          type="button"
+          className="st hv"
+          id="rt"
+          aria-label="Response mode: Auto routing"
+          aria-haspopup="menu"
+          aria-expanded={isPopoverOpen}
+          onClick={openPopover}
+          data-tip="Response mode: Auto routing"
+        >
+          <svg className="sym" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="14" pathLength={100} />
+            <path className="gl" d="M9.5 24 16 8l6.5 16M12.2 18.5h7.6" />
+          </svg>
+          <span className="lbl stx">
+            <b id="stl">{statusLabel}</b>
+            <em id="rtl">Auto routing</em>
+          </span>
+        </button>
 
-        {/* Sessions Scroll List */}
-        <div className="flex-1 min-h-0 overflow-y-auto diagnostic-feed-scrollbar p-2 space-y-1.5 overscroll-contain">
-          {/* Active Run Card (if conversation has started) */}
-          {currentMessages.length > 0 && (
-            <div className="p-2.5 rounded-xl border border-white/[0.12] bg-white/[0.04] backdrop-blur-md text-xs font-mono flex flex-col gap-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.4),inset_0_1px_0_0_rgba(255,255,255,0.06)]">
-              <div className="flex items-center justify-between text-[10px] text-[#35FEE4]">
-                <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#35FEE4] animate-pulse" />
-                  <span>Active Workspace</span>
-                </div>
-                <span className="px-1.5 py-0.2 rounded bg-white/[0.05] border border-white/[0.10] text-[#818CF8] font-semibold tabular-nums">
-                  {currentMessages.length}&nbsp;msgs
-                </span>
-              </div>
-              <p className="text-[11px] text-[#F4F6FB] font-sans font-medium line-clamp-2 leading-snug">
-                {currentMessages[0]?.content || 'Active Study Session'}
-              </p>
-              {currentDutImage && (
-                <div className="flex items-center gap-1 text-[10px] text-[#35FEE4]">
-                  <Camera className="w-3 h-3" aria-hidden="true" />
-                  <span>Scope Mounted</span>
-                </div>
-              )}
-            </div>
+        <button
+          type="button"
+          className="it new hv"
+          id="ns"
+          onClick={() => handleCloseDrawerThen(onNewSession)}
+          aria-label="Start fresh session"
+          data-tip="New chat"
+        >
+          <SidebarIcon name="plus" />
+          <span className="lbl">New chat</span>
+        </button>
+
+        <div className="sl lbl">Chats</div>
+
+        <nav className="sess" id="ss" aria-label="Chats">
+          <div
+            ref={indRef}
+            className="ind"
+            id="ind"
+            aria-hidden="true"
+            style={{ opacity: 0 }}
+          />
+
+          {hasUnsavedActive && (
+            <button
+              type="button"
+              className="it sit hv act"
+              aria-current="true"
+              onClick={() => {
+                if (isMobile && isOpen) onToggle();
+              }}
+            >
+              <SidebarIcon name="chat" size={18} />
+              <span className="lbl">{currentMessages[0]?.content || 'Active Session'}</span>
+            </button>
           )}
 
-          {/* Section Divider */}
-          <div className="px-1.5 pt-2 pb-1 text-[10px] font-mono uppercase tracking-wider text-[#64748B] flex items-center justify-between">
-            <span>ARCHIVED</span>
-            {savedSessions.length > 0 && (
-              <span className="text-[9px] px-1.5 py-0.2 rounded bg-white/[0.05] border border-white/[0.08] text-[#94A3B8] tabular-nums font-semibold">
-                {savedSessions.length}
-              </span>
-            )}
-          </div>
-
-          {/* Saved Sessions Items */}
           {isLoadingSessions ? (
-            <div className="p-4 text-center text-xs font-mono text-[#64748B]">
-              Loading sessions…
-            </div>
-          ) : savedSessions.length === 0 ? (
-            <div className="p-4 text-center text-[11px] font-mono text-[#64748B] bg-white/[0.02] backdrop-blur-sm rounded-xl border border-white/[0.08]">
-              No saved sessions yet.
-            </div>
+            <p className="emp lbl">Loading chats…</p>
+          ) : !hasUnsavedActive && savedSessions.length === 0 ? (
+            <p className="emp lbl">No chats yet.</p>
           ) : (
             savedSessions.map((sess) => {
-              const isActive = activeSessionId === sess.id;
+              const isActive = !hasUnsavedActive && activeSessionId === sess.id;
               return (
-                <div
-                  key={sess.id}
-                  onClick={() => onRestoreSession(sess)}
-                  tabIndex={0}
-                  role="button"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onRestoreSession(sess);
-                    }
-                  }}
-                  aria-label={`Restore session: ${sess.title || 'Untitled Session'}`}
-                  className={`group p-2.5 rounded-xl border transition-all duration-150 backdrop-blur-md cursor-pointer flex flex-col gap-1 focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none ${
-                    isActive
-                      ? 'bg-white/[0.09] border-white/[0.22] text-[#F4F6FB] shadow-[0_2px_12px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.08)]'
-                      : 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.08] hover:border-white/[0.16] text-[#94A3B8] hover:text-[#F4F6FB]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-1.5 min-w-0">
-                    <span className="text-xs font-medium font-mono truncate leading-snug text-[#F4F6FB] min-w-0 flex-1">
-                      {sess.title || 'Untitled Session'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteSession(e, sess.id);
-                      }}
-                      aria-label={`Delete archived session: ${sess.title || 'Untitled'}`}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-[#64748B] hover:text-rose-400 hover:bg-rose-950/30 rounded transition-opacity cursor-pointer"
-                      title="Delete session"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[10px] text-[#64748B]">
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      <span>{formatRelativeTime(sess.created_at)}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {sess.has_dut && (
-                        <span className="flex items-center gap-0.5 text-[#35FEE4]">
-                          <Camera className="w-2.5 h-2.5" />
-                        </span>
-                      )}
-                      <span className="flex items-center gap-0.5">
-                        <MessageSquare className="w-2.5 h-2.5" />
-                        <span className="tabular-nums">{sess.message_count}</span>
-                      </span>
-                    </div>
-                  </div>
+                <div key={sess.id} className="group relative flex items-center sit">
+                  <button
+                    type="button"
+                    onClick={() => handleCloseDrawerThen(() => onRestoreSession(sess))}
+                    aria-current={isActive ? 'true' : undefined}
+                    aria-label={`Restore session: ${sess.title || 'Untitled Session'}`}
+                    className={`it sit hv pr-8 ${isActive ? 'act' : ''}`}
+                  >
+                    <SidebarIcon name="chat" size={18} />
+                    <span className="lbl">{sess.title || 'Untitled Session'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteSession(e, sess.id);
+                    }}
+                    aria-label={`Delete archived session: ${sess.title || 'Untitled'}`}
+                    title="Delete session"
+                    className="lbl absolute right-1 top-1/2 -translate-y-1/2 z-10 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-[var(--mut)] hover:text-[#e8a05a] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </div>
               );
             })
           )}
+          {onResumeDraft && (
+            <button className="it sit hv" type="button" aria-label="Resume unsaved draft"
+              onClick={() => handleCloseDrawerThen(onResumeDraft)}>
+              <SidebarIcon name="chat" size={18} />
+              <span className="lbl">Resume unsaved draft</span>
+            </button>
+          )}
+        </nav>
+
+        <div className="bt">
+          <button
+            type="button"
+            className="it hv"
+            id="vt"
+            onClick={() => handleCloseDrawerThen(onToggleVault)}
+            aria-label="Open Knowledge Vault & Session History"
+            data-tip={vaultConceptsCount > 0 ? `Vault (${vaultConceptsCount})` : 'Vault'}
+          >
+            <SidebarIcon name="layers" />
+            <span className="lbl">Vault</span>
+            {vaultConceptsCount > 0 && (
+              <kbd className="lbl tabular-nums">{vaultConceptsCount}</kbd>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="it hv"
+            id="se"
+            onClick={(e) => handleCloseDrawerThen(() => onOpenSettings('appearance', e.currentTarget))}
+            aria-label="Workspace Settings"
+            data-tip="Settings"
+          >
+            <SidebarIcon name="sliders" />
+            <span className="lbl">Settings</span>
+          </button>
         </div>
-      </div>
-    </motion.aside>
+      </aside>
+
+      {isPopoverOpen && (
+        <div
+          ref={popRef}
+          className="pop"
+          role="menu"
+          aria-label="Routing and audio controls"
+          style={{ left: `${popoverPos.left}px`, top: `${popoverPos.top}px` }}
+        >
+          <div className="pt">Modality Router</div>
+          <button type="button" role="menuitemradio" aria-checked="true" onClick={() => setIsPopoverOpen(false)}>
+            <Check className="w-4 h-4" aria-hidden="true" />
+            <span>Auto routing (active)</span>
+          </button>
+          <p>
+            Text and calculations are routed automatically; attached or active images use visual analysis.
+          </p>
+          <div className="pt">Voice &amp; Preferences</div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onToggleVoice();
+            }}
+            aria-label={isVoiceEnabled ? 'Mute voice responses' : 'Enable voice responses'}
+          >
+            {isVoiceEnabled ? (
+              <Volume2 className="w-4 h-4 !opacity-100 !text-[var(--lime)]" aria-hidden="true" />
+            ) : (
+              <VolumeX className="w-4 h-4 !opacity-100 !text-[var(--tx2)]" aria-hidden="true" />
+            )}
+            <span>{isVoiceEnabled ? 'Voice responses: On' : 'Voice responses: Off'}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleCloseDrawerThen(() => onOpenSettings('voice', rtRef.current))}
+            aria-label="Configure playback voice, rate, and auto-speak"
+          >
+            <SlidersHorizontal className="w-4 h-4 !opacity-100 !text-[var(--mc)]" aria-hidden="true" />
+            <span>Voice &amp; Audio settings</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleCloseDrawerThen(() => onOpenSettings('engine', rtRef.current))}
+          >
+            <Settings className="w-4 h-4 !opacity-100 !text-[var(--tx2)]" aria-hidden="true" />
+            <span>Engine &amp; Privacy settings</span>
+          </button>
+        </div>
+      )}
+    </>
   );
 };

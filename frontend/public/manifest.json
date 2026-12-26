@@ -1,11 +1,11 @@
 {
-  "name": "ARC Academic Workbench",
+  "name": "ARC — Engineering Intelligence",
   "short_name": "ARC",
-  "description": "ARC — AI-Powered Academic Workbench & Multi-Discipline Reasoning Workspace",
+  "description": "Explore concepts, analyse circuits, and solve engineering problems with ARC.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#05060F",
-  "theme_color": "#05060F",
+  "background_color": "#060c09",
+  "theme_color": "#060c09",
   "icons": [
     {
       "src": "/favicon.svg",

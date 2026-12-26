@@ -1,518 +1,626 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
-import ReactMarkdown, { type Components } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import {
-  Loader2,
-  Volume2,
-  Square,
-  BookmarkPlus,
-  Check,
-  Copy,
-  Cpu,
-} from 'lucide-react';
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ResponseNotice, StructuredResponseBlock } from '../../shared/contracts';
+import type { VoiceState } from '../hooks/useArcVoice';
+import { VisualBlockRenderer } from './visuals/VisualBlockRenderer';
+import { ArcGeometricMark } from './ArcGeometricMark';
+import { Info } from 'lucide-react';
+import { stripDuplicatedCorrectionNotices } from '../utils/mathNormalizer';
+import { suppressHistoricalLiveAnnouncements } from '../utils/workbenchState';
+
+const ResponseMarkdown = lazy(() => import('./ResponseMarkdown'));
+
+class MarkdownErrorBoundary extends React.Component<
+  { readonly fallbackText: string; readonly children: React.ReactNode },
+  { readonly hasError: boolean }
+> {
+  override state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  override render() {
+    if (this.state.hasError) {
+      return <p className="whitespace-pre-wrap leading-relaxed">{this.props.fallbackText}</p>;
+    }
+    return this.props.children;
+  }
+}
 
 export interface DisplayMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  imagePreviewUrl?: string;
+  isHistorical?: boolean;
+  imagePreviewUrls?: readonly string[];
+  imageArtifactIds?: readonly string[];
+  blocks?: readonly StructuredResponseBlock[];
+  notices?: readonly ResponseNotice[];
   metadata?: {
-    provider: string;
-    model_id: string;
-    attempts: number;
-    fallback_used: boolean;
+    provider?: string;
+    model_id?: string;
+    attempts?: number;
+    fallback_used?: boolean;
+    status?: 'success' | 'error';
+    completion_state?: 'completed' | 'truncated' | 'interrupted' | 'unavailable';
+    error_type?: string | null;
     original_model?: string | null;
+    blocks?: readonly StructuredResponseBlock[];
+    notices?: readonly ResponseNotice[];
+    routing?: {
+      modality: 'vision' | 'text';
+      relationship: string;
+      requires_artifact: boolean;
+      reason: string;
+      artifact_ids?: readonly string[];
+    };
+    [key: string]: unknown;
   };
+}
+
+export interface DiagnosticFeedHandle {
+  jumpToLatest: () => void;
+  scrollToBottom: (force?: boolean) => void;
 }
 
 export interface DiagnosticFeedProps {
   messages: DisplayMessage[];
   isLoading: boolean;
   speakingMessageId?: string | null;
+  voiceState?: VoiceState;
   streamingMessageId?: string | null;
   onReadAloud?: (id: string, text: string) => void;
+  onPauseSpeech?: () => void;
+  onResumeSpeech?: () => void;
+  onStopSpeech?: () => void;
   cognitiveStep?: string | null;
-  onSaveToVault?: (text: string) => Promise<boolean | void> | boolean | void;
-  onQuickAction?: (prompt: string) => void;
-  mobileFullBleed?: boolean;
+  onLatestVisibilityChange?: (show: boolean) => void;
+  scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
+  stickSignal?: number;
+  restoreSignal?: number;
+  feedHandleRef?: React.MutableRefObject<DiagnosticFeedHandle | null>;
 }
 
-/**
- * Transforms occurrences of confidence tags into a single clean styled badge at the AST level:
- * - CONFIRMED -> Emerald badge
- * - LIKELY -> Amber badge
- * - CANNOT CONFIRM -> Rose badge
- */
-const BADGE_REGEX =
-  /((?:\[\s*CANNOT CONFIRM\s*\]|\bCANNOT CONFIRM\b|\[\s*CONFIRMED\s*\]|\bCONFIRMED\b|\[\s*LIKELY\s*\]|\bLIKELY\b)(?:\s*[:—–-])?\s*)/g;
+const ActionIcon: React.FC<{ name: 'copy' | 'check' | 'volume' | 'pause' | 'play' | 'stop'; size?: number }> = ({
+  name,
+  size = 14,
+}) => (
+  <svg
+    className="ic"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.6}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {name === 'copy' && (
+      <>
+        <rect x="9" y="9" width="11" height="11" rx="2.5" />
+        <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+      </>
+    )}
+    {name === 'check' && <path d="m5 12 5 5 9-10" />}
+    {name === 'volume' && (
+      <path d="M3 9v6h4l5 4V5L7 9H3zM15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" />
+    )}
+    {name === 'pause' && <path d="M9 5v14M15 5v14" />}
+    {name === 'play' && <path d="m8 5 12 7-12 7z" />}
+    {name === 'stop' && <rect x="6" y="6" width="12" height="12" rx="2.5" />}
+  </svg>
+);
 
-interface HastNode {
-  type: string;
-  tagName?: string;
-  properties?: Record<string, unknown>;
-  children?: HastNode[];
-  value?: string;
-}
-
-function rehypeConfidenceBadges() {
-  return (tree: HastNode) => {
-    function walk(node: HastNode) {
-      if (!node.children || !Array.isArray(node.children)) return;
-
-      // Skip code blocks and KaTeX math nodes
-      if (
-        node.tagName === 'code' ||
-        node.tagName === 'pre' ||
-        (node.properties?.className &&
-          String(node.properties.className).includes('katex'))
-      ) {
-        return;
-      }
-
-      const nextChildren: HastNode[] = [];
-      let prevWasBadge = false;
-
-      for (const child of node.children) {
-        if (child.type === 'text' && typeof child.value === 'string') {
-          let textVal = child.value;
-          if (prevWasBadge) {
-            textVal = textVal.replace(/^[\s:—–-]+/, ' ');
-          }
-
-          const parts = textVal.split(BADGE_REGEX);
-          if (parts.length > 1) {
-            for (let i = 0; i < parts.length; i++) {
-              const part = parts[i];
-              if (!part) continue;
-
-              if (part.includes('CONFIRMED') && !part.includes('CANNOT')) {
-                nextChildren.push({
-                  type: 'element',
-                  tagName: 'span',
-                  properties: {
-                    className:
-                      'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold tracking-wide uppercase mx-1.5 align-middle badge-success',
-                  },
-                  children: [{ type: 'text', value: 'CONFIRMED' }],
-                });
-                prevWasBadge = true;
-              } else if (part.includes('LIKELY')) {
-                nextChildren.push({
-                  type: 'element',
-                  tagName: 'span',
-                  properties: {
-                    className:
-                      'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold tracking-wide uppercase mx-1.5 align-middle badge-warm',
-                  },
-                  children: [{ type: 'text', value: 'LIKELY' }],
-                });
-                prevWasBadge = true;
-              } else if (part.includes('CANNOT CONFIRM')) {
-                nextChildren.push({
-                  type: 'element',
-                  tagName: 'span',
-                  properties: {
-                    className:
-                      'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-bold tracking-wide uppercase mx-1.5 align-middle badge-danger',
-                  },
-                  children: [{ type: 'text', value: 'CANNOT CONFIRM' }],
-                });
-                prevWasBadge = true;
-              } else {
-                nextChildren.push({ type: 'text', value: part });
-                prevWasBadge = false;
-              }
-            }
-          } else {
-            nextChildren.push({ ...child, value: textVal });
-            prevWasBadge = false;
-          }
-        } else {
-          walk(child);
-          nextChildren.push(child);
-          prevWasBadge = false;
-        }
-      }
-
-      node.children = nextChildren;
-    }
-
-    walk(tree);
-  };
-}
-
-/**
- * Normalizes LaTeX math delimiters outside fenced code blocks:
- * 1. Converts \[ ... \] (single or multi-line) to $$ ... $$ display math blocks
- * 2. Converts \( ... \) to $ ... $ inline math expressions
- * 3. Converts stray '[' and ']' on their own lines around LaTeX math blocks into $$ ... $$
- * 4. Wraps standalone LaTeX math environments (\begin{aligned}...\end{aligned}, etc.) in $$ ... $$ if not already delimited
- */
-function normalizeLatexDelimiters(text: string): string {
-  if (!text) return '';
-
-  // 1. Convert \[ ... \] (single or multi-line) to $$ ... $$ display math blocks
-  text = text.replace(/\\\[([\s\S]*?)\\\]/g, (_m, eq) => {
-    return `\n\n$$\n${eq.trim()}\n$$\n\n`;
-  });
-
-  // 2. Convert \( ... \) to $ ... $ inline math expressions
-  text = text.replace(/\\\(([\s\S]*?)\\\)/g, (_m, eq) => {
-    return `$${eq.trim()}$`;
-  });
-
-  // 3. Convert stray '[' and ']' on their own lines enclosing LaTeX math
-  // (addresses LLMs emitting raw square brackets without backslashes for display equations)
-  text = text.replace(/(?:^|\n)[ \t]*\[[ \t]*\n([\s\S]*?\\[a-zA-Z][\s\S]*?)\n[ \t]*\][ \t]*(?=\n|$)/g, (_m, eq) => {
-    return `\n\n$$\n${eq.trim()}\n$$\n\n`;
-  });
-
-  // 4. Wrap standalone LaTeX environments that are not already enclosed in $$
-  // Environments: aligned, align, align*, equation, equation*, gather, gather*, matrix, pmatrix, bmatrix, vmatrix, Bmatrix, Vmatrix, cases
-  const envRegex = /(?:^|\n)[ \t]*(\\begin\{(?:aligned|align\*?|equation\*?|gather\*?|pmatrix|bmatrix|vmatrix|Bmatrix|Vmatrix|matrix|cases)\}[\s\S]*?\\end\{(?:aligned|align\*?|equation\*?|gather\*?|pmatrix|bmatrix|vmatrix|Bmatrix|Vmatrix|matrix|cases)\})[ \t]*(?=\n|$)/g;
-
-  text = text.replace(envRegex, (fullMatch, envBlock, offset, src) => {
-    const before = src.slice(0, offset);
-    const doubleDollarCount = (before.match(/\$\$/g) || []).length;
-    if (doubleDollarCount % 2 === 1) {
-      return fullMatch;
-    }
-    return `\n\n$$\n${envBlock.trim()}\n$$\n\n`;
-  });
-
-  return text;
-}
-
-function normalizeProseContent(raw: string): string {
-  if (!raw) return '';
-  const parts = raw.split(/(```[\s\S]*?(?:```|$))/g);
-  for (let i = 0; i < parts.length; i += 2) {
-    let part = parts[i].replace(/\r\n/g, '\n');
-    part = part.replace(/\n{3,}/g, '\n\n');
-    part = part.replace(/[^\S\n]{3,}/g, ' ');
-    part = normalizeLatexDelimiters(part);
-    parts[i] = part;
+function serializeMathMl(node: Element): string {
+  const tag = node.localName;
+  if (tag === 'annotation' || tag === 'annotation-xml') return '';
+  const kids = () => Array.from(node.children, serializeMathMl).join('');
+  if (tag === 'mfrac' && node.children.length >= 2) {
+    const a = serializeMathMl(node.children[0]).trim();
+    const b = serializeMathMl(node.children[1]).trim();
+    return `${/^[\w.]+$/.test(a) ? a : `(${a})`} / (${b})`;
   }
-  return parts.join('');
+  if (tag === 'msup' && node.children.length >= 2) {
+    return `${serializeMathMl(node.children[0])}^(${serializeMathMl(node.children[1]).trim()})`;
+  }
+  if (tag === 'msub' && node.children.length >= 2) {
+    return `${serializeMathMl(node.children[0])}_${serializeMathMl(node.children[1]).trim()}`;
+  }
+  if (tag === 'msqrt') {
+    return `√(${kids().trim()})`;
+  }
+  if (tag === 'mi' || tag === 'mn' || tag === 'mo' || tag === 'mtext') {
+    return node.textContent ?? '';
+  }
+  if (node.children.length === 0) return node.textContent ?? '';
+  return kids();
 }
 
-const markdownComponents: Components = {
-  p: ({ children }) => (
-    <p className="my-2.5 text-[#F4F6FB] leading-relaxed text-[15px] whitespace-pre-line">{children}</p>
-  ),
-  li: ({ children }) => (
-    <li className="my-1 text-[#E2E8F0] leading-relaxed text-[15px]">{children}</li>
-  ),
-  span: ({ children, className, ...props }) => (
-    <span className={className} {...props}>
-      {children}
-    </span>
-  ),
-  strong: ({ children }) => (
-    <strong className="font-semibold text-[#FFFFFF]">{children}</strong>
-  ),
-  em: ({ children }) => (
-    <em className="italic text-[#94A3B8]">{children}</em>
-  ),
-  h1: ({ children }) => (
-    <h1 className="text-xl font-bold text-[#F4F6FB] mt-5 mb-2 font-display">{children}</h1>
-  ),
-  h2: ({ children }) => (
-    <h2 className="text-lg font-bold text-[#F4F6FB] mt-4 mb-2 font-display">{children}</h2>
-  ),
-  h3: ({ children }) => (
-    <h3 className="text-base font-semibold text-[#F4F6FB] mt-3 mb-1.5 font-display">{children}</h3>
-  ),
-  h4: ({ children }) => (
-    <h4 className="text-sm font-semibold text-[#F4F6FB] mt-2.5 mb-1 font-display">{children}</h4>
-  ),
-  ul: ({ children }) => (
-    <ul className="list-disc list-outside space-y-1 my-2.5 ml-5 text-[#E2E8F0]">{children}</ul>
-  ),
-  ol: ({ children }) => (
-    <ol className="list-decimal list-outside space-y-1 my-2.5 ml-5 text-[#E2E8F0]">{children}</ol>
-  ),
-  blockquote: ({ children }) => (
-    <blockquote className="border-l-3 border-[#2B3BFF] pl-3.5 py-1.5 my-3 text-[#94A3B8] bg-[#10132A] rounded-r-lg text-[14px] italic">
-      {children}
-    </blockquote>
-  ),
-  code: ({ className, children, ...props }) => {
-    return (
-      <code
-        className={
-          className ||
-          'px-1.5 py-0.5 rounded bg-[#10132A] text-[#35FEE4] text-xs font-mono border border-[#1B2042] break-words [overflow-wrap:anywhere]'
-        }
-        {...props}
-      >
-        {children}
-      </code>
-    );
-  },
-  pre: ({ children }) => (
-    <pre className="p-3.5 my-3 rounded-xl bg-[#080A16] border border-[#1B2042] overflow-x-auto text-xs font-mono text-[#F4F6FB] leading-relaxed">
-      {children}
-    </pre>
-  ),
-  table: ({ node: _node, ...props }) => (
-    <div className="overflow-x-auto my-3 rounded-xl border border-[#1B2042] bg-[#0B0D1D]">
-      <table className="min-w-full border-collapse text-xs text-left" {...props} />
-    </div>
-  ),
-  thead: ({ node: _node, ...props }) => (
-    <thead className="bg-[#0E1124] border-b border-[#1B2042] text-[#F4F6FB] font-mono" {...props} />
-  ),
-  th: ({ node: _node, ...props }) => (
-    <th className="py-2.5 px-3.5 font-semibold border-r border-[#1B2042] last:border-r-0 tracking-wide text-[#F4F6FB]" {...props} />
-  ),
-  tbody: ({ node: _node, ...props }) => (
-    <tbody className="divide-y divide-[#1B2042] bg-[#0B0D1D]" {...props} />
-  ),
-  tr: ({ node: _node, ...props }) => (
-    <tr className="hover:bg-[#10132A] transition-colors" {...props} />
-  ),
-  td: ({ node: _node, ...props }) => (
-    <td className="py-2.5 px-3.5 text-[#94A3B8] border-r border-[#1B2042] last:border-r-0 font-sans leading-relaxed" {...props} />
-  ),
-  a: ({ children, href, ...props }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="text-[#35FEE4] hover:text-[#8BFFEF] underline underline-offset-2 break-words [overflow-wrap:anywhere]"
-      {...props}
-    >
-      {children}
-    </a>
-  ),
-};
+function serializeRenderedResponse(ab: HTMLElement | null, fallbackText: string): string {
+  if (!ab) return fallbackText;
+  const walk = (n: Node): string => {
+    if (n.nodeType === 3) return n.nodeValue ?? '';
+    if (n.nodeType !== 1) return '';
+    const el = n as Element;
+    const t = el.tagName.toLowerCase();
+    const children = () => Array.from(el.childNodes, walk).join('');
+    if (el.matches('button,[aria-hidden=true],.acts,.ch,.katex-html')) return '';
+    if (el.matches('.katex-mathml math, math')) return serializeMathMl(el);
+    if (el.matches('.fr') && el.children.length >= 2) {
+      const a = walk(el.children[0]).trim();
+      const b = walk(el.children[1]).trim();
+      return `${/^[\w.]+$/.test(a) ? a : `(${a})`} / (${b})`;
+    }
+    if (el.matches('.sq')) {
+      const span = el.querySelector('span');
+      return `√(${span ? walk(span) : children()})`;
+    }
+    if (t === 'sub') return `_${children()}`;
+    if (t === 'sup') return `^(${children()})`;
+    if (t === 'svg') return `${el.getAttribute('aria-label') || ''}\n`;
+    if (t === 'pre') return `\n${el.textContent ?? ''}\n`;
+    if (t === 'tr') return `${Array.from((el as HTMLTableRowElement).cells, walk).join(' | ')}\n`;
+    if (t === 'li') {
+      const parent = el.parentElement;
+      const idx = parent ? Array.from(parent.children).indexOf(el) + 1 : 1;
+      const prefix = parent?.tagName.toLowerCase() === 'ol' ? `${idx}. ` : '• ';
+      return `${prefix}${children().trim()}\n`;
+    }
+    if (['div', 'p', 'h1', 'h2', 'h3', 'h4', 'figure', 'figcaption', 'ol', 'ul', 'table', 'section'].includes(t)) {
+      return `\n${children()}\n`;
+    }
+    return children();
+  };
+  const out = walk(ab).replace(/\n{3,}/g, '\n\n').trim();
+  return out || fallbackText;
+}
+
+function markScrollable(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('.tw,.eq,.katex-display,pre').forEach((e) => {
+    const sc = e.scrollWidth > e.clientWidth + 1;
+    if (sc && !e.hasAttribute('tabindex')) {
+      e.tabIndex = 0;
+      if (!e.matches('.eq,.katex-display')) {
+        e.setAttribute('role', 'region');
+        e.setAttribute('aria-label', e.matches('pre') ? 'Code, scrollable' : 'Table, scrollable');
+      }
+    } else if (!sc && e.hasAttribute('tabindex')) {
+      e.removeAttribute('tabindex');
+      if (!e.matches('.eq,.katex-display')) {
+        e.removeAttribute('role');
+        e.removeAttribute('aria-label');
+      }
+    }
+  });
+}
+
+function applyMathLabels(root: HTMLElement) {
+  root.querySelectorAll<HTMLElement>('.eq,.res>span').forEach((e) => {
+    if (e.querySelector('.katex-mathml,math') || e.hasAttribute('role') || e.hasAttribute('aria-label')) {
+      return;
+    }
+    const label = serializeRenderedResponse(e, e.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .replace(/\s+([.,])/g, '$1')
+      .trim();
+    if (label) {
+      e.setAttribute('role', 'math');
+      e.setAttribute('aria-label', label);
+    }
+  });
+}
 
 export const DiagnosticFeed: React.FC<DiagnosticFeedProps> = ({
   messages,
   isLoading,
   speakingMessageId,
+  voiceState = 'idle',
   streamingMessageId,
   onReadAloud,
+  onPauseSpeech,
+  onResumeSpeech,
+  onStopSpeech,
   cognitiveStep,
-  onSaveToVault,
+  onLatestVisibilityChange,
+  scrollContainerRef: externalRef,
+  stickSignal = 0,
+  restoreSignal = 0,
+  feedHandleRef,
 }) => {
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [savedMsgIds, setSavedMsgIds] = useState<Set<string>>(new Set());
+  const msRef = useRef<HTMLDivElement>(null);
+  const colRef = useRef<HTMLDivElement>(null);
+  const stickRef = useRef(true);
+  const autoUntilRef = useRef(0);
+  const lastStickSignalRef = useRef(stickSignal);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
-  // Auto-scroll when new chunks or messages arrive
-  useEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+  const syncLatestAndGutter = useCallback(() => {
+    const ms = msRef.current;
+    if (!ms) return;
+    const distance = Math.max(0, ms.scrollHeight - ms.scrollTop - ms.clientHeight);
+    onLatestVisibilityChange?.(document.body.classList.contains('chat') && distance > 32);
+    const cw = document.getElementById('cw');
+    if (cw) {
+      cw.style.setProperty('--chat-gutter', `${Math.max(0, ms.offsetWidth - ms.clientWidth)}px`);
     }
-  }, [messages, cognitiveStep, isLoading]);
+  }, [onLatestVisibilityChange]);
 
-  const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedMsgId(id);
-    setTimeout(() => setCopiedMsgId(null), 2000);
+  const scrollToBottom = useCallback(
+    (force = false) => {
+      const ms = msRef.current;
+      if (!ms) return;
+      if (force) stickRef.current = true;
+      if (stickRef.current) {
+        autoUntilRef.current = 0;
+        ms.scrollTo({ top: ms.scrollHeight, behavior: 'instant' as ScrollBehavior });
+      }
+      syncLatestAndGutter();
+    },
+    [syncLatestAndGutter]
+  );
+
+  const jumpToLatest = useCallback(() => {
+    const ms = msRef.current;
+    if (!ms) return;
+    const reducedMotion =
+      document.body.classList.contains('rm') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    stickRef.current = true;
+    autoUntilRef.current = performance.now() + 1000;
+    ms.scrollTo({
+      top: ms.scrollHeight,
+      behavior: (reducedMotion ? 'instant' : 'smooth') as ScrollBehavior,
+    });
+    syncLatestAndGutter();
+  }, [syncLatestAndGutter]);
+
+  useLayoutEffect(() => {
+    if (externalRef) {
+      externalRef.current = msRef.current;
+    }
+    if (feedHandleRef) {
+      feedHandleRef.current = { jumpToLatest, scrollToBottom };
+    }
+    return () => {
+      if (externalRef) externalRef.current = null;
+      if (feedHandleRef) feedHandleRef.current = null;
+    };
+  }, [externalRef, feedHandleRef, jumpToLatest, scrollToBottom]);
+
+  useLayoutEffect(() => {
+    return suppressHistoricalLiveAnnouncements(msRef.current, restoreSignal);
+  }, [restoreSignal]);
+
+  const syncDomAccessibility = useCallback(() => {
+    const col = colRef.current;
+    if (!col) return;
+    applyMathLabels(col);
+    markScrollable(col);
+  }, []);
+
+  useEffect(() => {
+    if (stickSignal !== lastStickSignalRef.current) {
+      lastStickSignalRef.current = stickSignal;
+      stickRef.current = true;
+    }
+    scrollToBottom();
+    syncDomAccessibility();
+  }, [messages, isLoading, cognitiveStep, stickSignal, scrollToBottom, syncDomAccessibility]);
+
+  useEffect(() => {
+    const ms = msRef.current;
+    const col = colRef.current;
+    if (!ms) return;
+    let msFrame = 0;
+    const handleResize = () => {
+      if (stickRef.current) {
+        autoUntilRef.current = 0;
+        ms.scrollTo({ top: ms.scrollHeight, behavior: 'instant' as ScrollBehavior });
+      }
+      syncLatestAndGutter();
+      if (col) {
+        cancelAnimationFrame(msFrame);
+        msFrame = requestAnimationFrame(() => markScrollable(col));
+      }
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    ro?.observe(ms);
+    if (col) ro?.observe(col);
+    window.addEventListener('resize', syncLatestAndGutter, { passive: true });
+    return () => {
+      cancelAnimationFrame(msFrame);
+      ro?.disconnect();
+      window.removeEventListener('resize', syncLatestAndGutter);
+    };
+  }, [syncLatestAndGutter]);
+
+  const handleScroll = () => {
+    const ms = msRef.current;
+    if (!ms) return;
+    const distance = Math.max(0, ms.scrollHeight - ms.scrollTop - ms.clientHeight);
+    if (performance.now() >= autoUntilRef.current) {
+      stickRef.current = distance < 96;
+    }
+    syncLatestAndGutter();
   };
 
-  const handleSaveToVault = async (id: string, text: string) => {
-    if (onSaveToVault) {
-      await onSaveToVault(text);
-      setSavedMsgIds((prev) => new Set(prev).add(id));
+  const interruptScroll = () => {
+    const ms = msRef.current;
+    if (!ms) return;
+    autoUntilRef.current = 0;
+    const distance = Math.max(0, ms.scrollHeight - ms.scrollTop - ms.clientHeight);
+    stickRef.current = distance < 96;
+  };
+
+  const handleCopy = (id: string, fallbackText: string, messageEl: HTMLElement | null) => {
+    const ab = messageEl?.querySelector<HTMLElement>('.ab') ?? null;
+    const text = serializeRenderedResponse(ab, fallbackText);
+    const markCopied = () => {
+      setCopiedMsgId(id);
+      setTimeout(() => setCopiedMsgId((prev) => (prev === id ? null : prev)), 1600);
+    };
+    const fallbackCopy = () => {
+      const prev = document.activeElement as HTMLElement | null;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      Object.assign(ta.style, { position: 'fixed', left: '-9999px', top: '0' });
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        if (document.execCommand('copy')) markCopied();
+      } catch {
+        // ignore
+      } finally {
+        ta.remove();
+        prev?.focus({ preventScroll: true });
+      }
+    };
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).then(markCopied, fallbackCopy);
+    } else {
+      fallbackCopy();
     }
   };
 
   return (
     <div
-      ref={scrollContainerRef}
-      className="flex-1 min-h-0 overflow-y-auto diagnostic-feed-scrollbar px-3 sm:px-6 py-4 space-y-4 max-w-4xl mx-auto w-full select-text"
+      ref={msRef}
+      id="ms"
+      role="log"
+      aria-label="Conversation"
+      onScroll={handleScroll}
+      onWheel={(e) => {
+        interruptScroll();
+        if (e.deltaY < 0) stickRef.current = false;
+      }}
+      onTouchStart={interruptScroll}
+      onPointerDown={interruptScroll}
+      onKeyDown={interruptScroll}
+      className="msgs"
     >
-      {messages
-        .filter((msg) => msg.role !== 'assistant' || msg.content.trim().length > 0 || isLoading)
-        .map((msg) => (
-          <motion.div
-            key={msg.id}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`flex ${
-              msg.role === 'user' ? 'justify-end' : 'justify-start'
-            }`}
-          >
-            <div
-              className={`min-w-0 break-words ${
-                msg.role === 'user'
-                  ? 'bg-[#10132A]/90 backdrop-blur-md [-webkit-backdrop-filter:blur(16px)] border border-[#2B3BFF]/25 text-[#F4F6FB] rounded-2xl rounded-tr-xs px-4 py-3 shadow-[0_4px_12px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.07)] max-w-[85%]'
-                  : 'bg-[#0B0D1D]/95 backdrop-blur-lg [-webkit-backdrop-filter:blur(18px)] border border-[#1B2042] hover:border-[#2B3BFF]/40 text-[#F4F6FB] rounded-2xl rounded-tl-xs px-5 py-4 arc-card-elevated max-w-[95%] sm:max-w-[92%]'
-              }`}
-            >
-              {/* User message rendering */}
-              {msg.role === 'user' ? (
-                <>
-                  {msg.imagePreviewUrl && (
-                    <div className="mb-2.5 max-w-xs w-full max-w-full">
-                      <img
-                        src={msg.imagePreviewUrl}
-                        alt="Uploaded inspection artifact"
-                        className="bg-[#0B0D1D] border border-[#1B2042] rounded-xl p-1 max-h-48 object-contain block shadow-xs"
-                      />
+      <div className="col" id="col" ref={colRef}>
+        {messages
+          .filter((msg) => {
+            if (msg.role !== 'assistant') return true;
+            const blocks = msg.blocks ?? msg.metadata?.blocks;
+            const notices = msg.notices ?? msg.metadata?.notices;
+            return (
+              msg.content.trim().length > 0 ||
+              (blocks && blocks.length > 0) ||
+              (notices && notices.length > 0) ||
+              isLoading
+            );
+          })
+          .map((msg) => {
+            const isActiveStreaming = isLoading && msg.id === streamingMessageId;
+            const blocks = msg.blocks ?? msg.metadata?.blocks ?? [];
+            const notices = msg.notices ?? msg.metadata?.notices ?? [];
+            const displayContent = stripDuplicatedCorrectionNotices(msg.content, notices);
+
+            if (msg.role === 'user') {
+              return (
+                <div key={msg.id} className={msg.isHistorical ? 'um' : 'um in'}>
+                  {msg.imagePreviewUrls && msg.imagePreviewUrls.length > 0 && (
+                    <div className="uf">
+                      {msg.imagePreviewUrls.map((url) => (
+                        <img key={url} src={url} alt="Uploaded image" />
+                      ))}
                     </div>
                   )}
-                  <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#F4F6FB]">
-                    {msg.content}
-                  </p>
-                </>
-              ) : (
-                /* Assistant message rendering with KaTeX and Markdown */
-                <div className="text-[15px] break-words">
-                  {!msg.content && isLoading ? (
-                    <div className="flex items-center gap-2 text-xs font-mono text-[#35FEE4] py-1">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span className="shimmer-text">⚡ {cognitiveStep || 'Synthesizing response…'}</span>
+                  {msg.content && <p>{msg.content}</p>}
+                </div>
+              );
+            }
+
+            return (
+              <div key={msg.id} className={msg.isHistorical ? 'am' : 'am in'}>
+                <div className="who">
+                  <ArcGeometricMark />
+                  <span>ARC</span>
+                </div>
+
+                {!msg.content && blocks.length === 0 && isActiveStreaming ? (
+                  <div className="proc" role="status">
+                    <span className="bar" />
+                    <span>{cognitiveStep || 'Thinking…'}</span>
+                  </div>
+                ) : (
+                  <div className="ab">
+                    {displayContent && (
+                      <MarkdownErrorBoundary key={msg.id} fallbackText={displayContent}>
+                        <Suspense fallback={<p className="whitespace-pre-wrap">{displayContent}</p>}>
+                          <ResponseMarkdown
+                            content={displayContent}
+                            isStreaming={isActiveStreaming}
+                            onRendered={syncDomAccessibility}
+                          />
+                        </Suspense>
+                      </MarkdownErrorBoundary>
+                    )}
+                    {isActiveStreaming && <span className="streaming-cursor" />}
+
+                    {blocks.length > 0 && (
+                      <div className="mt-4 space-y-4">
+                        {blocks.map((block) => (
+                          <VisualBlockRenderer key={block.id} block={block} />
+                        ))}
+                      </div>
+                    )}
+
+                    {notices.length > 0 && (
+                      <div className="mt-4 space-y-2">
+                        {notices.map((notice, idx) => (
+                          <div
+                            key={`${msg.id}-notice-${idx}`}
+                            className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                              notice.kind === 'correction'
+                                ? 'border-[#e8a05a]/45 bg-[#e8a05a]/10 text-[#f3c492]'
+                                : notice.kind === 'operational'
+                                ? 'border-[#e8a05a]/40 bg-[#e8a05a]/10 text-[#e8a05a]'
+                                : 'border-[#3a4e3d] bg-[rgba(185,223,131,0.06)] text-[#a0afa1]'
+                            }`}
+                          >
+                            <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                            <span className="leading-relaxed">{notice.message}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!isActiveStreaming && (msg.content || blocks.length > 0 || notices.length > 0) && (
+                  <>
+                    {(msg.metadata?.completion_state === 'truncated' ||
+                      msg.metadata?.completion_state === 'interrupted' ||
+                      msg.metadata?.completion_state === 'unavailable' ||
+                      msg.metadata?.status === 'error' ||
+                      msg.metadata?.routing?.relationship === 'unavailable_artifact') && (
+                      <div className="stp flex flex-wrap items-center gap-2">
+                        {msg.metadata?.completion_state === 'truncated' && <span>Response truncated.</span>}
+                        {msg.metadata?.completion_state === 'interrupted' && <span>Response stopped.</span>}
+                        {(msg.metadata?.completion_state === 'unavailable' || msg.metadata?.status === 'error') &&
+                          msg.metadata?.completion_state !== 'interrupted' && (
+                            <span>
+                              {msg.metadata?.completion_state === 'unavailable'
+                                ? 'Response unavailable.'
+                                : 'Something went wrong.'}
+                            </span>
+                          )}
+                        {msg.metadata?.routing?.relationship === 'unavailable_artifact' && (
+                          <span>Attachment unavailable.</span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="acts">
+                      <button
+                        type="button"
+                        className="tb"
+                        onClick={(e) => handleCopy(msg.id, msg.content, e.currentTarget.closest('.am'))}
+                        aria-label="Copy full response to clipboard"
+                        title="Copy response"
+                      >
+                        <ActionIcon name={copiedMsgId === msg.id ? 'check' : 'copy'} size={14} />
+                        <span>{copiedMsgId === msg.id ? 'Copied' : 'Copy response'}</span>
+                      </button>
+
+                      {onReadAloud &&
+                        msg.content.trim() &&
+                        msg.metadata?.status === 'success' &&
+                        (!msg.metadata?.completion_state || msg.metadata.completion_state === 'completed') && (() => {
+                          const isOwner = speakingMessageId === msg.id && voiceState !== 'idle';
+                          const statusLabel = isOwner
+                            ? voiceState === 'starting'
+                              ? 'Starting audio…'
+                              : voiceState === 'speaking'
+                                ? 'Speaking'
+                                : voiceState === 'paused'
+                                  ? 'Paused'
+                                  : ''
+                            : '';
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                className="tb"
+                                data-audio="read"
+                                hidden={isOwner}
+                                onClick={() => onReadAloud(msg.id, msg.content)}
+                                aria-label="Read response aloud with ARC Voice"
+                                title="Read this response aloud"
+                              >
+                                <ActionIcon name="volume" size={16} />
+                                <span>Read aloud</span>
+                              </button>
+                              {onPauseSpeech && (
+                                <button
+                                  type="button"
+                                  className="tb"
+                                  data-audio="pause"
+                                  hidden={!isOwner || voiceState !== 'speaking'}
+                                  onClick={onPauseSpeech}
+                                  aria-label="Pause speech playback"
+                                  title="Pause audio"
+                                >
+                                  <ActionIcon name="pause" size={16} />
+                                  <span>Pause</span>
+                                </button>
+                              )}
+                              {onResumeSpeech && (
+                                <button
+                                  type="button"
+                                  className="tb"
+                                  data-audio="resume"
+                                  hidden={!isOwner || voiceState !== 'paused'}
+                                  onClick={onResumeSpeech}
+                                  aria-label="Resume speech playback"
+                                  title="Resume audio"
+                                >
+                                  <ActionIcon name="play" size={16} />
+                                  <span>Resume</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="tb"
+                                data-audio="stop"
+                                hidden={!isOwner}
+                                onClick={() => (onStopSpeech ? onStopSpeech() : onReadAloud(msg.id, msg.content))}
+                                aria-label="Stop speech playback"
+                                title="Stop audio"
+                              >
+                                <ActionIcon name="stop" size={16} />
+                                <span>Stop</span>
+                              </button>
+                              <span className="audio-status" role="status">
+                                {statusLabel}
+                              </span>
+                            </>
+                          );
+                        })()}
                     </div>
-                  ) : (
-                    <>
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm, remarkMath]}
-                        rehypePlugins={[rehypeKatex, rehypeConfidenceBadges]}
-                        components={markdownComponents}
-                      >
-                        {normalizeProseContent(msg.content)}
-                      </ReactMarkdown>
-                      {isLoading && msg === messages[messages.length - 1] && (
-                        <span className="streaming-cursor" />
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
+                  </>
+                )}
+              </div>
+            );
+          })}
 
-              {/* Assistant Engine Metadata Badge & Tooling Footer */}
-              {msg.role === 'assistant' && msg.content && !isLoading && (
-                <div className="mt-3.5 pt-2.5 border-t border-[#1B2042] flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#94A3B8]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-md bg-[#2B3BFF]/15 border border-[#2B3BFF]/35 text-[#818CF8] font-semibold flex items-center gap-1">
-                      <Cpu className="w-2.5 h-2.5 text-[#2B3BFF]" />
-                      {msg.metadata?.provider || 'ARC Core'} / {msg.metadata?.model_id || 'auto-router'}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md bg-[#10132A] border border-[#1B2042] text-[#94A3B8] font-medium">
-                      {msg.metadata?.model_id?.includes('auto') ? 'AUTO-ROUTED' : 'DIRECT-ROUTED'}
-                    </span>
-                    {msg.metadata && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#10132A] border border-[#1B2042] text-[#94A3B8] font-medium tabular-nums">
-                        {msg.metadata.attempts === 1 ? '1 CYCLE' : `${msg.metadata.attempts} CYCLES`}
-                      </span>
-                    )}
-                    {msg.metadata?.fallback_used && (
-                      <span className="px-2 py-0.5 rounded-md bg-amber-950/40 text-amber-300 border border-amber-800/50 font-bold">
-                        FALLBACK ACTIVE
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    {/* Copy Button */}
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(msg.id, msg.content)}
-                      aria-label="Copy full response to clipboard"
-                      className="flex items-center gap-1 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-md border border-[#1B2042] bg-[#10132A] hover:bg-[#161A38] text-[#94A3B8] hover:text-[#F4F6FB] transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none"
-                      title="Copy full response"
-                    >
-                      {copiedMsgId === msg.id ? (
-                        <>
-                          <Check className="w-2.5 h-2.5 text-[#35FEE4]" />
-                          <span className="text-[10px] text-[#35FEE4] font-sans">Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-2.5 h-2.5" />
-                          <span className="text-[10px] font-sans">Copy</span>
-                        </>
-                      )}
-                    </button>
-
-                    {/* Read Aloud Button */}
-                    {onReadAloud && (
-                      <button
-                        type="button"
-                        onClick={() => onReadAloud(msg.id, msg.content)}
-                        aria-label={
-                          speakingMessageId === msg.id || streamingMessageId === msg.id
-                            ? 'Stop speech playback'
-                            : 'Read response aloud with ARC Voice'
-                        }
-                        className={`flex items-center gap-1 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-md border transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none ${
-                          speakingMessageId === msg.id || streamingMessageId === msg.id
-                            ? 'bg-rose-950/40 text-rose-300 border-rose-800/50'
-                            : 'border-[#1B2042] bg-[#10132A] hover:bg-[#161A38] text-[#94A3B8] hover:text-[#F4F6FB]'
-                        }`}
-                        title={speakingMessageId === msg.id ? 'Stop audio' : 'Read aloud'}
-                      >
-                        {speakingMessageId === msg.id ? (
-                          <>
-                            <Square className="w-2.5 h-2.5 fill-current" />
-                            <span className="text-[10px] font-sans">Stop</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="w-2.5 h-2.5" />
-                            <span className="text-[10px] font-sans">Speak</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-
-                    {/* Save to Vault Button */}
-                    {onSaveToVault && (
-                      <button
-                        type="button"
-                        onClick={() => handleSaveToVault(msg.id, msg.content)}
-                        aria-label={
-                          savedMsgIds.has(msg.id)
-                            ? 'Response archived in Knowledge Vault'
-                            : 'Save response to Knowledge Vault'
-                        }
-                        className={`flex items-center gap-1 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-md border transition-colors cursor-pointer focus-visible:ring-2 focus-visible:ring-[#2B3BFF] focus-visible:outline-none ${
-                          savedMsgIds.has(msg.id)
-                            ? 'bg-emerald-950/40 text-[#35FEE4] border-emerald-800/50'
-                            : 'border-[#1B2042] bg-[#10132A] hover:bg-[#161A38] text-[#94A3B8] hover:text-[#F4F6FB]'
-                        }`}
-                        title={savedMsgIds.has(msg.id) ? 'Saved in Vault' : 'Save to Knowledge Vault'}
-                      >
-                        {savedMsgIds.has(msg.id) ? (
-                          <>
-                            <Check className="w-2.5 h-2.5 text-[#35FEE4]" />
-                            <span className="text-[10px] font-sans">Saved</span>
-                          </>
-                        ) : (
-                          <>
-                            <BookmarkPlus className="w-2.5 h-2.5 text-[#2B3BFF]" />
-                            <span className="text-[10px] font-sans">Vault</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+        {isLoading && !messages.some((m) => m.role === 'assistant' && m.id === streamingMessageId) && (
+          <div className="am in">
+            <div className="who">
+              <ArcGeometricMark />
+              <span>ARC</span>
             </div>
-          </motion.div>
-        ))}
-
-      {/* Cognitive step indicator when synthesizing */}
-      {isLoading && !messages.some((m) => m.role === 'assistant' && !m.content) && (
-        <div className="flex justify-start animate-in fade-in duration-150">
-          <div className="rounded-2xl rounded-tl-xs px-4 py-3 bg-[#0B0D1D]/95 backdrop-blur-md border border-[#1B2042] shadow-[0_4px_16px_rgba(0,0,0,0.5)] flex items-center gap-2.5 text-xs font-mono text-[#35FEE4]">
-            <Loader2 className="w-3.5 h-3.5 animate-spin flex-shrink-0 text-[#35FEE4]" />
-            <span className="font-semibold text-[#F4F6FB]">
-              {cognitiveStep ? `ARC Synthesis: ${cognitiveStep}` : 'Synthesizing response…'}
-            </span>
+            <div className="proc" role="status">
+              <span className="bar" />
+              <span>{cognitiveStep || 'Thinking…'}</span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
