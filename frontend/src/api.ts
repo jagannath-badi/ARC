@@ -1,68 +1,196 @@
+import { IMAGE_ACCEPT, MAX_FILE_SIZE_BYTES } from './utils/imageAttachments.ts';
+export type { SessionArtifact } from './utils/imageAttachments.ts';
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
 
+import {
+  HOSTING_LIMITS,
+  boundConversationHistory,
+  type ArcRequestEnvelope,
+  type ArcResponseStyle,
+  type AttachmentReference,
+  type EvidenceReference,
+  type ImageAttachmentPayload,
+  type PresentationPreference,
+  type ResponseDepth,
+  type ResponseNotice,
+  type ResponsePreferences,
+  type StructuredResponseBlock,
+  type TokenUsageSummary,
+} from '../shared/contracts.ts';
+import { sliceHistoryAtTopicBoundary } from '../shared/conversation.ts';
+import {
+  deriveConversationalFocus,
+  isExplicitVisualInspection,
+  isGenericVerification,
+  isImplicitVisualFollowup,
+  isReferencingDifferentArtifact,
+  isTopicSwitch,
+  isUsableConversationMessage,
+  isVisualGenerationRequest,
+  isVisualInspectionIntent,
+  resolveRoutingDecision,
+  type ConversationalFocus,
+  type RoutingContextOptions,
+  type RoutingDecision,
+  type RoutingMessageLike,
+  type RoutingModality,
+  type RoutingRelationship,
+} from '../shared/attachmentRouting.ts';
+import {
+  validateClientPayloadBudget,
+} from './utils/transportBudget.ts';
+import { combineEvidenceWithBudget } from './utils/multimodalEnvelope.ts';
+
+export {
+  normalizeProseContent,
+  normalizeLatexDelimiters,
+  sanitizeMathBoldMarkers,
+  protectTechnicalSubscripts,
+  type MathNormalizerOptions,
+} from './utils/mathNormalizer.ts';
+
+export type CompletionState = 'completed' | 'truncated' | 'interrupted' | 'unavailable';
+
 export interface ChatResponse {
   answer: string;
+  blocks?: readonly StructuredResponseBlock[];
+  notices?: readonly ResponseNotice[];
   provider: string;
   model_id: string;
   status: 'success' | 'error';
+  completion_state?: CompletionState;
   error_type?: string | null;
   fallback_used: boolean;
   attempts: number;
   original_model?: string | null;
+  usage?: TokenUsageSummary;
 }
 
-export interface HealthResponse {
-  status: string;
-  models: {
-    default?: string;
-    model_id?: string;
-    provider?: string;
-    [key: string]: unknown;
+function mapStreamErrorStatus(code?: string): number {
+  switch (code) {
+    case 'PAYLOAD_TOO_LARGE':
+      return 413;
+    case 'RATE_LIMITED':
+      return 429;
+    case 'UNSUPPORTED_CAPABILITY':
+      return 501;
+    case 'CONFIG_MISSING':
+    case 'UPSTREAM_UNAVAILABLE':
+    case 'TIMEOUT':
+      return 503;
+    case 'INVALID_REQUEST':
+      return 400;
+    case 'AUTH_ERROR':
+    case 'FORBIDDEN':
+    default:
+      return 502;
+  }
+}
+
+export class ApiHttpError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly retryAfterSeconds?: number;
+  readonly completionState?: CompletionState;
+  readonly partialText?: string;
+
+  constructor(
+    message: string,
+    status: number,
+    options: {
+      readonly code?: string;
+      readonly retryAfterSeconds?: number;
+      readonly completionState?: CompletionState;
+      readonly partialText?: string;
+    } = {}
+  ) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+    this.code = options.code;
+    this.retryAfterSeconds = options.retryAfterSeconds;
+    this.completionState = options.completionState;
+    this.partialText = options.partialText;
+  }
+}
+
+function normalizeUsageSummary(rawUsage: unknown): TokenUsageSummary | undefined {
+  if (!rawUsage || typeof rawUsage !== 'object') return undefined;
+  const candidate = rawUsage as Record<string, unknown>;
+  const promptTokens = typeof candidate.promptTokens === 'number' && Number.isFinite(candidate.promptTokens)
+    ? candidate.promptTokens
+    : undefined;
+  const completionTokens = typeof candidate.completionTokens === 'number' && Number.isFinite(candidate.completionTokens)
+    ? candidate.completionTokens
+    : undefined;
+  const totalTokens = typeof candidate.totalTokens === 'number' && Number.isFinite(candidate.totalTokens)
+    ? candidate.totalTokens
+    : undefined;
+  if (promptTokens === undefined && completionTokens === undefined && totalTokens === undefined) {
+    return undefined;
+  }
+  return {
+    ...(promptTokens !== undefined ? { promptTokens } : {}),
+    ...(completionTokens !== undefined ? { completionTokens } : {}),
+    ...(totalTokens !== undefined ? { totalTokens } : {}),
   };
 }
 
-export interface ModelOption {
-  id: string;
-  label: string;
-  provider: string;
-  specialty: string;
-  supports_vision: boolean;
-}
+export function normalizeAssistantResponse(raw: Record<string, unknown>): ChatResponse {
+  const errObj =
+    raw.error && typeof raw.error === 'object' ? (raw.error as Record<string, unknown>) : null;
+  const status = raw.status === 'error' ? 'error' : 'success';
+  const completionState =
+    (typeof raw.completionState === 'string'
+      ? raw.completionState
+      : typeof raw.completion_state === 'string'
+      ? raw.completion_state
+      : undefined) as CompletionState | undefined;
+  const usage = normalizeUsageSummary(raw.usage);
 
-export interface ModelsResponse {
-  models: ModelOption[];
-  default_model: string;
-}
-
-export interface OperatorUser {
-  id: string;
-  username: string;
-  created_at: string;
-}
-
-export interface AuthResponse {
-  access_token: string;
-  token_type: string;
-  user: OperatorUser;
-}
-
-export interface SessionSummary {
-  id: string;
-  title: string;
-  has_dut: boolean;
-  message_count: number;
-  created_at: string;
-  updated_at: string;
+  return {
+    answer: typeof raw.answer === 'string' ? raw.answer : '',
+    ...(Array.isArray(raw.blocks)
+      ? { blocks: raw.blocks as readonly StructuredResponseBlock[] }
+      : {}),
+    ...(Array.isArray(raw.notices)
+      ? { notices: raw.notices as readonly ResponseNotice[] }
+      : {}),
+    provider: typeof raw.provider === 'string' ? raw.provider : 'ARC Core',
+    model_id:
+      typeof raw.modelId === 'string'
+        ? raw.modelId
+        : typeof raw.model_id === 'string'
+        ? raw.model_id
+        : 'auto',
+    status,
+    ...(completionState ? { completion_state: completionState } : {}),
+    error_type:
+      typeof raw.error_type === 'string'
+        ? raw.error_type
+        : typeof errObj?.code === 'string'
+        ? errObj.code
+        : null,
+    fallback_used:
+      typeof raw.fallbackUsed === 'boolean'
+        ? raw.fallbackUsed
+        : Boolean(raw.fallback_used),
+    attempts: typeof raw.attempts === 'number' ? raw.attempts : 0,
+    original_model:
+      typeof raw.original_model === 'string' ? raw.original_model : null,
+    ...(usage ? { usage } : {}),
+  };
 }
 
 export interface SessionMessage {
   id?: string;
   role: 'user' | 'assistant';
   content: string;
-  imagePreviewUrl?: string;
+  blocks?: readonly StructuredResponseBlock[];
+  notices?: readonly ResponseNotice[];
   metadata?: {
     provider?: string;
     model_id?: string;
@@ -73,81 +201,8 @@ export interface SessionMessage {
   [key: string]: unknown;
 }
 
-export interface SessionDetail {
-  id: string;
-  title: string;
-  dut_image: string | null;
-  messages: SessionMessage[];
-  created_at: string;
-  updated_at: string;
-}
-
-export interface SaveSessionPayload {
-  id?: string;
-  title?: string;
-  dut_image?: string | null;
-  messages: unknown[];
-}
-
-export interface VaultStats {
-  total_documents: number;
-  total_chunks: number;
-  branches: Record<string, number>;
-  source_types: Record<string, number>;
-  database_size_bytes: number;
-}
-
-
-const TOKEN_KEY = 'arc_token';
-const LEGACY_TOKEN_KEY = 'circuitsnap_token';
-
-export function getStoredToken(): string | null {
-  try {
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token) return token;
-    // Fallback read & one-time migration from legacy circuitsnap_token
-    const legacyToken = localStorage.getItem(LEGACY_TOKEN_KEY);
-    if (legacyToken) {
-      localStorage.setItem(TOKEN_KEY, legacyToken);
-      localStorage.removeItem(LEGACY_TOKEN_KEY);
-      return legacyToken;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredToken(token: string | null): void {
-  try {
-    if (token) {
-      localStorage.setItem(TOKEN_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_KEY);
-    }
-    localStorage.removeItem(LEGACY_TOKEN_KEY);
-  } catch {
-    // ignore localStorage errors
-  }
-}
-
-export function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
-  const token = getStoredToken();
-  const headers: Record<string, string> = { ...extraHeaders };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  return headers;
-}
-
-export const ALLOWED_IMAGE_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-];
-
-export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const ALLOWED_IMAGE_TYPES = IMAGE_ACCEPT.split(',');
+export { MAX_FILE_SIZE_BYTES };
 
 export async function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -158,535 +213,684 @@ export async function fileToBase64(file: File): Promise<string> {
   });
 }
 
+export type { ArcResponseStyle } from '../shared/contracts.ts';
+
+export {
+  deriveConversationalFocus,
+  isExplicitVisualInspection,
+  isGenericVerification,
+  isImplicitVisualFollowup,
+  isReferencingDifferentArtifact,
+  isTopicSwitch,
+  isVisualGenerationRequest,
+  isVisualInspectionIntent,
+  resolveRoutingDecision,
+  type ConversationalFocus,
+  type RoutingContextOptions,
+  type RoutingDecision,
+  type RoutingMessageLike,
+  type RoutingModality,
+  type RoutingRelationship,
+};
+
 /**
- * Checks the status of the ARC academic API layer.
+ * Builds a sanitized conversational history for API consumption:
+ * - Excludes operational failure messages and empty bubbles.
+ * - Isolates scope on explicit topic switch (returns empty array).
+ * - Prunes to the recent valid conversational window.
  */
-export async function checkHealth(): Promise<HealthResponse> {
-  const response = await fetch('/api/health');
-  if (!response.ok) {
-    let errorDetail = `Health check failed (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson) {
-        errorDetail = errJson.error || (errJson.detail && (typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail))) || errorDetail;
-      }
-    } catch {
-      // ignore JSON parse error
-    }
-    throw new Error(errorDetail);
-  }
-  return response.json();
+export function buildCleanHistory(
+  messages: readonly RoutingMessageLike[],
+  isTopicSwitch = false,
+  maxTurns = 12
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  if (isTopicSwitch) return [];
+
+  const turns = sliceHistoryAtTopicBoundary(
+    messages.filter(isUsableConversationMessage).map((message): ChatMessage => ({
+      role: message.role === 'user' ? 'user' : 'assistant',
+      content: message.content.trim(),
+    }))
+  );
+  return boundConversationHistory(turns, maxTurns);
 }
 
 /**
- * Fetches available AI models from GET /api/models.
+ * Returns non-overlapping background context for messages older than historyPayload.
+ * Guarantees zero duplication between history array and retrieved context block.
  */
-export async function fetchAvailableModels(): Promise<ModelOption[]> {
-  const response = await fetch('/api/models');
-  if (!response.ok) {
-    let errorDetail = `Failed to fetch models (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson && errJson.detail) {
-        errorDetail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
-      }
-    } catch {
-      // ignore JSON parse error
-    }
-    throw new Error(errorDetail);
+export function getNonOverlappingContext(
+  messages: readonly RoutingMessageLike[],
+  historyPayload: Array<{ role: string; content: string }>,
+  maxChars = 2500
+): string | undefined {
+  const valid = sliceHistoryAtTopicBoundary(messages.filter(isUsableConversationMessage));
+
+  const olderCount = valid.length - historyPayload.length;
+  if (olderCount <= 0) return undefined;
+
+  const olderMsgs = valid.slice(0, olderCount);
+  let totalChars = 0;
+  const lines: string[] = [];
+
+  for (let i = olderMsgs.length - 1; i >= 0; i--) {
+    const m = olderMsgs[i]!;
+    const snippet = m.content.substring(0, 200).replace(/\n+/g, ' ');
+    const line = `[Older conversation ${m.role}]: ${snippet}`;
+    if (totalChars + line.length > maxChars) break;
+    lines.unshift(line);
+    totalChars += line.length + 2;
   }
-  const data: ModelsResponse = await response.json();
-  return data.models || [];
+
+  return lines.length > 0 ? lines.join('\n\n') : undefined;
 }
 
-export type ArcResponseStyle = 'academic' | 'guided' | 'natural' | 'concise' | 'engineer';
+async function parseApiErrorResponse(response: Response, fallbackPrefix: string): Promise<ApiHttpError> {
+  let message = `${fallbackPrefix} (${response.status})`;
+  let code: string | undefined;
+  let retryAfterSeconds: number | undefined;
+  const retryHeader = response.headers.get('Retry-After');
+  if (retryHeader) {
+    const parsedRetry = Number.parseInt(retryHeader, 10);
+    if (Number.isFinite(parsedRetry) && parsedRetry > 0) {
+      retryAfterSeconds = parsedRetry;
+    }
+  }
+  try {
+    const errJson = (await response.json()) as Record<string, unknown> | null;
+    if (errJson) {
+      const nestedErr =
+        errJson.error && typeof errJson.error === 'object'
+          ? (errJson.error as Record<string, unknown>)
+          : null;
+      code =
+        typeof errJson.error_type === 'string'
+          ? errJson.error_type
+          : typeof nestedErr?.code === 'string'
+          ? nestedErr.code
+          : undefined;
+      message =
+        (typeof nestedErr?.message === 'string' && nestedErr.message) ||
+        (typeof errJson.answer === 'string' && errJson.answer) ||
+        (typeof errJson.detail === 'string' && errJson.detail) ||
+        (typeof errJson.error === 'string' && errJson.error) ||
+        (typeof errJson.message === 'string' && errJson.message) ||
+        message;
+    }
+  } catch {
+    // ignore JSON parse error
+  }
+  return new ApiHttpError(message, response.status, { code, retryAfterSeconds });
+}
+
+import {
+  isNonStrictPrivacyMode,
+  validateMemoryContextPayload,
+  type MemoryContextPayload,
+  type PrivacyMode,
+} from '../shared/memory.ts';
+
+export const CLIENT_MEMORY_TRANSMISSION_ENABLED = false;
+
+function buildReplacementEnvelope(params: {
+  readonly message: string;
+  readonly modality: 'text' | 'vision';
+  readonly history: ChatMessage[];
+  readonly sessionId?: string;
+  readonly style: ArcResponseStyle;
+  readonly depth?: ResponseDepth;
+  readonly presentation?: PresentationPreference;
+  readonly delivery?: ResponsePreferences['delivery'];
+  readonly attachments?: readonly AttachmentReference[];
+  readonly images?: readonly ImageAttachmentPayload[];
+  readonly evidence?: readonly EvidenceReference[];
+  readonly vaultContext?: string;
+  readonly memory?: MemoryContextPayload;
+  readonly privacyMode?: PrivacyMode;
+  readonly allowMemoryTransmission?: boolean;
+  readonly stream: boolean;
+}): ArcRequestEnvelope {
+  const primaryEvidence: EvidenceReference[] = [...(params.evidence ?? [])];
+  const { evidence: combinedEvidence } = combineEvidenceWithBudget(primaryEvidence, params.vaultContext);
+
+  const allowMemory = params.allowMemoryTransmission ?? CLIENT_MEMORY_TRANSMISSION_ENABLED;
+  const validatedMemory =
+    allowMemory && params.memory ? validateMemoryContextPayload(params.memory) : null;
+  const outerPrivacyAllowed =
+    params.privacyMode === undefined ||
+    (isNonStrictPrivacyMode(params.privacyMode) &&
+      validatedMemory?.ok === true &&
+      params.privacyMode === validatedMemory.payload.privacyMode);
+
+  return {
+    message: params.message,
+    modality: params.modality,
+    model: 'auto',
+    context: {
+      ...(params.sessionId ? { sessionId: params.sessionId } : {}),
+      history: params.history,
+    },
+    ...(params.attachments && params.attachments.length > 0
+      ? { attachments: params.attachments }
+      : {}),
+    ...(params.images && params.images.length > 0 ? { images: params.images } : {}),
+    ...(combinedEvidence.length > 0 ? { evidence: combinedEvidence } : {}),
+    preferences: {
+      style: params.style || 'academic',
+      depth: params.depth ?? 'auto',
+      presentation: params.presentation ?? 'auto',
+      ...(params.delivery ? { delivery: params.delivery } : {}),
+    },
+    ...(validatedMemory && validatedMemory.ok && outerPrivacyAllowed
+      ? { memory: validatedMemory.payload }
+      : {}),
+    stream: params.stream,
+  };
+}
+
+export interface StreamCallbacks {
+  readonly onStep?: (step: string) => void;
+  readonly onChunk?: (chunk: string) => void;
+  readonly onBlock?: (block: StructuredResponseBlock) => void;
+  readonly onNotice?: (notice: ResponseNotice) => void;
+  readonly onDone?: (res: ChatResponse) => void;
+  readonly onError?: (err: Error) => void;
+}
+
+export interface AnalyzeVisualOptions extends StreamCallbacks {
+  readonly message: string;
+  readonly images: readonly ImageAttachmentPayload[];
+  readonly attachments?: readonly AttachmentReference[];
+  readonly evidence?: readonly EvidenceReference[];
+  readonly history?: ChatMessage[];
+  readonly sessionId?: string;
+  readonly style?: ArcResponseStyle;
+  readonly depth?: ResponseDepth;
+  readonly presentation?: PresentationPreference;
+  readonly delivery?: ResponsePreferences['delivery'];
+  readonly privacyMode?: PrivacyMode;
+  readonly memory?: MemoryContextPayload;
+  readonly allowMemoryTransmission?: boolean;
+  readonly stream?: boolean;
+  readonly signal?: AbortSignal;
+}
+
+const RECOGNIZED_SSE_EVENTS = new Set([
+  'progress',
+  'step',
+  'chunk',
+  'block',
+  'notice',
+  'error',
+  'done',
+]);
+
+function createAbortError(): Error {
+  const err = new Error('Request aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isValidTerminalResponsePayload(raw: unknown): raw is Record<string, unknown> {
+  if (!isPlainRecord(raw)) return false;
+  if (typeof raw.answer !== 'string') return false;
+  if (raw.status !== undefined && raw.status !== 'success' && raw.status !== 'error') {
+    return false;
+  }
+  return raw.status === 'success' || raw.status === 'error' || raw.answer.trim().length > 0;
+}
+
+async function readChunkWithAbort(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  signal?: AbortSignal
+): Promise<ReadableStreamReadResult<Uint8Array>> {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+  if (!signal) {
+    return reader.read();
+  }
+  return new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+    const onAbort = () => {
+      reject(createAbortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    reader.read().then(
+      (result) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(result);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function consumeSseOrJsonResponse(params: {
+  readonly response: Response;
+  readonly signal?: AbortSignal;
+  readonly callbacks: StreamCallbacks;
+  readonly expectStream?: boolean;
+}): Promise<ChatResponse> {
+  const { response, signal, callbacks, expectStream = true } = params;
+  const contentType = response.headers?.get?.('content-type')?.toLowerCase() ?? '';
+  const isExplicitJson = contentType.includes('application/json');
+  const isExplicitSse = contentType.includes('text/event-stream');
+  let callbacksTerminated = false;
+
+  if (isExplicitJson || (!isExplicitSse && !expectStream)) {
+    const raw = (await response.json()) as unknown;
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    if (!isValidTerminalResponsePayload(raw)) {
+      throw new ApiHttpError('Malformed JSON response payload.', 502, {
+        code: 'INVALID_RESPONSE',
+        completionState: 'unavailable',
+      });
+    }
+    const normalized = normalizeAssistantResponse(raw);
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
+    if (!callbacksTerminated) {
+      callbacksTerminated = true;
+      callbacks.onDone?.(normalized);
+    }
+    return normalized;
+  }
+
+  if (!response.body) {
+    throw new Error('Stream ended unexpectedly before completion.');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let receivedDoneOrError = false;
+  let finalResponse: ChatResponse | undefined;
+
+  const processSseBlock = (block: string) => {
+    if (!block.trim() || receivedDoneOrError || signal?.aborted) return;
+
+    let eventType = 'message';
+    let dataStr = '';
+
+    const subLines = block.split('\n');
+    for (const sub of subLines) {
+      if (sub.startsWith('event:')) {
+        eventType = sub.slice(6).trim();
+      } else if (sub.startsWith('data:')) {
+        const lineData = sub.slice(5).trim();
+        dataStr = dataStr ? `${dataStr}\n${lineData}` : lineData;
+      }
+    }
+
+    if (!dataStr) {
+      if (RECOGNIZED_SSE_EVENTS.has(eventType)) {
+        receivedDoneOrError = true;
+        throw new ApiHttpError(`Malformed SSE ${eventType} event: missing data payload.`, 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      return;
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(dataStr);
+    } catch {
+      if (RECOGNIZED_SSE_EVENTS.has(eventType)) {
+        receivedDoneOrError = true;
+        throw new ApiHttpError(`Malformed SSE ${eventType} event payload.`, 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      return;
+    }
+
+    if (!isPlainRecord(parsed)) {
+      if (RECOGNIZED_SSE_EVENTS.has(eventType)) {
+        receivedDoneOrError = true;
+        throw new ApiHttpError(`Malformed SSE ${eventType} event payload.`, 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      return;
+    }
+
+    if (eventType === 'progress' || eventType === 'step') {
+      if (typeof parsed.step !== 'string') {
+        receivedDoneOrError = true;
+        throw new ApiHttpError(`Malformed SSE ${eventType} event payload.`, 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      callbacks.onStep?.(parsed.step);
+    } else if (eventType === 'chunk') {
+      if (typeof parsed.delta !== 'string' && typeof parsed.chunk !== 'string') {
+        receivedDoneOrError = true;
+        throw new ApiHttpError('Malformed SSE chunk event payload.', 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      const delta = typeof parsed.delta === 'string' ? parsed.delta : (parsed.chunk as string);
+      if (delta) callbacks.onChunk?.(delta);
+    } else if (eventType === 'block') {
+      if (!isPlainRecord(parsed.block)) {
+        receivedDoneOrError = true;
+        throw new ApiHttpError('Malformed SSE block event payload.', 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      callbacks.onBlock?.(parsed.block as unknown as StructuredResponseBlock);
+    } else if (eventType === 'notice') {
+      if (!isPlainRecord(parsed.notice)) {
+        receivedDoneOrError = true;
+        throw new ApiHttpError('Malformed SSE notice event payload.', 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      callbacks.onNotice?.(parsed.notice as unknown as ResponseNotice);
+    } else if (eventType === 'error') {
+      receivedDoneOrError = true;
+      const errObj = isPlainRecord(parsed.error) ? parsed.error : null;
+      const errCode =
+        typeof errObj?.code === 'string'
+          ? errObj.code
+          : typeof parsed.code === 'string'
+          ? parsed.code
+          : undefined;
+      const retryAfterRaw =
+        typeof errObj?.retryAfterSeconds === 'number'
+          ? errObj.retryAfterSeconds
+          : typeof parsed.retryAfterSeconds === 'number'
+          ? parsed.retryAfterSeconds
+          : undefined;
+      const partialText =
+        typeof parsed.partialText === 'string' && parsed.partialText.length > 0
+          ? parsed.partialText
+          : undefined;
+      const errMsg =
+        (typeof errObj?.message === 'string' && errObj.message) ||
+        (typeof parsed.message === 'string' && parsed.message) ||
+        (typeof parsed.answer === 'string' && parsed.answer) ||
+        'Stream error';
+      const status = mapStreamErrorStatus(errCode);
+      const completionState =
+        parsed.completionState === 'interrupted' ||
+        parsed.completionState === 'unavailable' ||
+        parsed.completionState === 'truncated' ||
+        parsed.completionState === 'completed'
+          ? (parsed.completionState as CompletionState)
+          : undefined;
+      throw new ApiHttpError(errMsg, status, {
+        code: errCode,
+        ...(retryAfterRaw !== undefined ? { retryAfterSeconds: retryAfterRaw } : {}),
+        ...(completionState ? { completionState } : {}),
+        ...(partialText !== undefined ? { partialText } : {}),
+      });
+    } else if (eventType === 'done') {
+      receivedDoneOrError = true;
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+      const rawResponse = isPlainRecord(parsed.response) ? parsed.response : parsed;
+      if (!isValidTerminalResponsePayload(rawResponse)) {
+        throw new ApiHttpError('Malformed terminal SSE done payload.', 502, {
+          code: 'INVALID_STREAM_EVENT',
+          completionState: 'unavailable',
+        });
+      }
+      finalResponse = normalizeAssistantResponse(rawResponse);
+      if (signal?.aborted) {
+        throw createAbortError();
+      }
+      if (!callbacksTerminated) {
+        callbacksTerminated = true;
+        callbacks.onDone?.(finalResponse);
+      }
+    }
+  };
+
+  try {
+    while (!receivedDoneOrError && !signal?.aborted) {
+      const { done, value } = await readChunkWithAbort(reader, signal);
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = done ? '' : frames.pop() || '';
+
+      for (const frame of frames) {
+        processSseBlock(frame);
+        if (receivedDoneOrError || signal?.aborted) break;
+      }
+      if (done) break;
+    }
+
+    if (!receivedDoneOrError && !signal?.aborted) {
+      throw new Error('Stream ended unexpectedly before completion.');
+    }
+    if (signal?.aborted && !receivedDoneOrError) {
+      throw createAbortError();
+    }
+    if (!finalResponse) {
+      throw new Error('Stream ended without a final response.');
+    }
+    return finalResponse;
+  } finally {
+    let cancelTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        reader.cancel().catch(() => undefined),
+        new Promise<void>((resolve) => {
+          cancelTimer = setTimeout(resolve, 50);
+        }),
+      ]);
+    } finally {
+      if (cancelTimer !== undefined) clearTimeout(cancelTimer);
+      try {
+        reader.releaseLock();
+      } catch {
+        // Reader may already be released.
+      }
+    }
+  }
+}
 
 /**
- * Sends a textual multi-turn chat message to POST /api/chat.
+ * Sends validated multimodal image payloads to POST /api/analyze, consuming SSE
+ * streams progressively when enabled while preserving buffered JSON compatibility.
  */
-export async function sendChatMessage(
-  message: string,
-  history: ChatMessage[] = [],
-  model?: string,
-  provider?: string,
-  modelId?: string,
-  privacyMode?: 'strict' | 'guarded' | 'relaxed',
-  style: ArcResponseStyle = 'academic',
-  vaultContext?: string
-): Promise<ChatResponse> {
-  const resolvedProvider =
-    provider ||
-    (model?.startsWith('gemini')
-      ? 'Google Gemini'
-      : model === 'openai-gateway'
-      ? 'OpenAI Gateway'
-      : undefined);
+export async function analyzeVisualRequest(options: AnalyzeVisualOptions): Promise<ChatResponse> {
+  const wantsStream =
+    options.stream ??
+    Boolean(
+      options.onStep ||
+        options.onChunk ||
+        options.onBlock ||
+        options.onNotice ||
+        options.onDone ||
+        options.onError
+    );
 
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers: getAuthHeaders({
-      'Content-Type': 'application/json',
-    }),
-    body: JSON.stringify({
-      message,
-      history,
-      model: model || undefined,
-      provider: resolvedProvider,
-      model_id: modelId || undefined,
-      privacy_mode: privacyMode || undefined,
-      style: style || 'academic',
-      stream: false,
-      vault_context: vaultContext,
-    }),
+  const envelope = buildReplacementEnvelope({
+    message: options.message,
+    modality: 'vision',
+    history: options.history ?? [],
+    sessionId: options.sessionId,
+    style: options.style ?? 'academic',
+    depth: options.depth,
+    presentation: options.presentation,
+    delivery: options.delivery,
+    attachments: options.attachments,
+    images: options.images,
+    evidence: options.evidence,
+    privacyMode: options.privacyMode,
+    memory: options.memory,
+    allowMemoryTransmission: options.allowMemoryTransmission,
+    stream: wantsStream,
   });
 
-  if (!response.ok) {
-    let errorDetail = `Chat request failed (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson) {
-        errorDetail = errJson.answer || errJson.error || errJson.detail || errorDetail;
-      }
-    } catch {
-      // ignore JSON parse error
-    }
-    throw new Error(errorDetail);
+  const budgetCheck = validateClientPayloadBudget(envelope, HOSTING_LIMITS.CLIENT_MAX_SERIALIZED_REQUEST_BYTES);
+  if (!budgetCheck.ok) {
+    throw new ApiHttpError(budgetCheck.message ?? 'Visual payload exceeds hosting size limit.', 413, {
+      code: 'PAYLOAD_TOO_LARGE',
+    });
   }
-
-  return response.json();
-}
-
-/**
- * Sends an image (with optional prompt) to POST /api/analyze using base64 payload.
- */
-export async function analyzeImage(
-  file: File,
-  prompt?: string,
-  model?: string,
-  provider?: string,
-  modelId?: string,
-  style: ArcResponseStyle = 'academic',
-  privacyMode?: 'strict' | 'guarded' | 'relaxed'
-): Promise<ChatResponse> {
-  const base64Data = await fileToBase64(file);
-  const resolvedProvider =
-    provider ||
-    (model?.startsWith('gemini')
-      ? 'Google Gemini'
-      : model === 'openai-gateway'
-      ? 'OpenAI Gateway'
-      : undefined);
 
   const response = await fetch('/api/analyze', {
     method: 'POST',
-    headers: getAuthHeaders({
+    credentials: 'omit',
+    signal: options.signal,
+    headers: {
       'Content-Type': 'application/json',
-    }),
-    body: JSON.stringify({
-      image: base64Data,
-      mime_type: file.type || 'image/jpeg',
-      prompt: prompt?.trim() || undefined,
-      model: model || undefined,
-      provider: resolvedProvider,
-      model_id: modelId || undefined,
-      style: style || 'academic',
-      privacy_mode: privacyMode || undefined,
-    }),
+      Accept: wantsStream ? 'text/event-stream, application/json' : 'application/json',
+    },
+    body: JSON.stringify(envelope),
   });
 
   if (!response.ok) {
-    let errorDetail = `Image analysis failed (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson) {
-        errorDetail = errJson.answer || errJson.error || errJson.detail || errorDetail;
-      }
-    } catch {
-      // ignore JSON parse error
-    }
-    throw new Error(errorDetail);
+    throw await parseApiErrorResponse(response, 'Image analysis failed');
   }
 
-  return response.json();
-}
-
-/**
- * Registers a new operator account and saves access token in localStorage.
- */
-export async function registerOperator(username: string, password: string): Promise<AuthResponse> {
-  const response = await fetch('/api/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+  return consumeSseOrJsonResponse({
+    response,
+    signal: options.signal,
+    expectStream: wantsStream,
+    callbacks: {
+      onStep: options.onStep,
+      onChunk: options.onChunk,
+      onBlock: options.onBlock,
+      onNotice: options.onNotice,
+      onDone: options.onDone,
+      onError: options.onError,
+    },
   });
-
-  if (!response.ok) {
-    let errorDetail = `Registration failed (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson && errJson.detail) {
-        errorDetail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
-      }
-    } catch {
-      // ignore
-    }
-    throw new Error(errorDetail);
-  }
-
-  const data: AuthResponse = await response.json();
-  setStoredToken(data.access_token);
-  return data;
 }
 
-/**
- * Logs in an existing operator and saves access token in localStorage.
- */
-export async function loginOperator(username: string, password: string): Promise<AuthResponse> {
-  const response = await fetch('/api/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  });
-
-  if (!response.ok) {
-    let errorDetail = `Login failed (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson && errJson.detail) {
-        errorDetail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
-      }
-    } catch {
-      // ignore
-    }
-    throw new Error(errorDetail);
-  }
-
-  const data: AuthResponse = await response.json();
-  setStoredToken(data.access_token);
-  return data;
-}
-
-/**
- * Validates current stored bearer token and returns operator profile, or null if guest/expired.
- */
-export async function fetchCurrentOperator(): Promise<OperatorUser | null> {
-  const token = getStoredToken();
-  if (!token) return null;
-
-  try {
-    const response = await fetch('/api/auth/me', {
-      headers: getAuthHeaders(),
-    });
-    if (!response.ok) {
-      if (response.status === 401) {
-        setStoredToken(null);
-      }
-      return null;
-    }
-    return response.json();
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Logs out current operator by clearing stored bearer token.
- */
-export function logoutOperator(): void {
-  setStoredToken(null);
-}
-
-/**
- * Fetches all saved diagnostic sessions for the current operator.
- */
-export async function fetchVaultSessions(): Promise<SessionSummary[]> {
-  const response = await fetch('/api/vault/sessions', {
-    headers: getAuthHeaders(),
-  });
-  if (!response.ok) {
-    if (response.status === 401) return [];
-    throw new Error(`Failed to fetch sessions (${response.status})`);
-  }
-  return response.json();
-}
-
-/**
- * Fetches full session detail by ID.
- */
-export async function fetchSessionDetail(id: string): Promise<SessionDetail> {
-  const response = await fetch(`/api/vault/sessions/${encodeURIComponent(id)}`, {
-    headers: getAuthHeaders(),
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to fetch session detail (${response.status})`);
-  }
-  return response.json();
-}
-
-/**
- * Saves or updates a session in the operator's diagnostic vault.
- */
-export async function saveCurrentSession(payload: SaveSessionPayload): Promise<SessionDetail> {
-  const response = await fetch('/api/vault/sessions', {
-    method: 'POST',
-    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    let errorDetail = `Failed to save session (${response.status})`;
-    try {
-      const errJson = await response.json();
-      if (errJson?.detail) {
-        errorDetail = typeof errJson.detail === 'string' ? errJson.detail : JSON.stringify(errJson.detail);
-      }
-    } catch {
-      // ignore
-    }
-    throw new Error(errorDetail);
-  }
-  return response.json();
-}
-
-/**
- * Deletes a session from the operator's vault.
- */
-export async function deleteVaultSession(id: string): Promise<void> {
-  const response = await fetch(`/api/vault/sessions/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    headers: getAuthHeaders(),
-  });
-  if (!response.ok) {
-    throw new Error(`Failed to delete session (${response.status})`);
-  }
-}
-
-/**
- * Fetches statistics from the Self-Evolving Knowledge Vault.
- */
-export async function fetchVaultStats(): Promise<VaultStats> {
-  const response = await fetch('/api/learn/stats');
-  if (!response.ok) {
-    throw new Error(`Failed to fetch vault stats (${response.status})`);
-  }
-  return response.json();
-}
-
-/**
- * Ingests a syllabus note, PDF, or markdown document into the Self-Evolving Knowledge Vault.
- */
-export async function ingestVaultDocument(
-  file: File,
-  branch = 'ALL'
-): Promise<{ message: string; title: string; chunks_indexed: number }> {
-  const formData = new FormData();
-  formData.append('file', file);
-  formData.append('branch', branch);
-
-  const response = await fetch('/api/learn/ingest', {
-    method: 'POST',
-    headers: getAuthHeaders(),
-    body: formData,
-  });
-
-  if (!response.ok) {
-    let errorDetail = `Document ingestion failed (${response.status})`;
-    try {
-      const err = await response.json();
-      if (err?.detail) {
-        errorDetail = typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail);
-      }
-    } catch {
-      // ignore
-    }
-    throw new Error(errorDetail);
-  }
-
-  return response.json();
-}
-
-/**
- * Teaches or records user knowledge/feedback into the Knowledge Vault.
- */
-export async function sendFeedbackToVault(
-  text: string,
-  branch = 'ALL',
-  title = 'User Knowledge Contribution'
-): Promise<{ message: string; chunks_indexed: number }> {
-  const response = await fetch('/api/learn/feedback', {
-    method: 'POST',
-    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ text, branch, title }),
-  });
-
-  if (!response.ok) {
-    let errorDetail = `Feedback ingestion failed (${response.status})`;
-    try {
-      const err = await response.json();
-      if (err?.detail) {
-        errorDetail = typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail);
-      }
-    } catch {
-      // ignore
-    }
-    throw new Error(errorDetail);
-  }
-
-  return response.json();
-}
-
-export interface StreamChatOptions {
+export interface StreamChatOptions extends StreamCallbacks {
   model?: string;
   provider?: string;
   modelId?: string;
   responseStyle?: string;
   style?: ArcResponseStyle;
+  depth?: ResponseDepth;
+  presentation?: PresentationPreference;
+  delivery?: ResponsePreferences['delivery'];
   privacyMode?: 'strict' | 'guarded' | 'relaxed';
+  sessionId?: string;
+  attachments?: readonly AttachmentReference[];
+  evidence?: readonly EvidenceReference[];
   vaultContext?: string;
+  memory?: MemoryContextPayload;
+  allowMemoryTransmission?: boolean;
   signal?: AbortSignal;
-  onStep?: (step: string) => void;
-  onChunk?: (chunk: string) => void;
-  onDone?: (res: ChatResponse) => void;
-  onError?: (err: Error) => void;
 }
 
 /**
- * Streams a chat query via Server-Sent Events (SSE) with real-time cognitive trace steps and chunk delivery.
+ * Streams a chat query via Server-Sent Events (SSE) using the replacement ArcStreamEvent contract.
+ * Never retries after user-visible content has streamed.
  */
 export async function streamChatMessage(
   message: string,
   history: ChatMessage[] = [],
   options: StreamChatOptions = {}
 ): Promise<void> {
-  const { model, provider, modelId, responseStyle, style, privacyMode, vaultContext, signal, onStep, onChunk, onDone, onError } = options;
+  const {
+    responseStyle,
+    style,
+    depth,
+    presentation,
+    delivery,
+    sessionId,
+    attachments,
+    evidence,
+    vaultContext,
+    signal,
+    onStep,
+    onChunk,
+    onBlock,
+    onNotice,
+    onDone,
+    onError,
+  } = options;
   const resolvedStyle: ArcResponseStyle =
     style ||
-    (responseStyle === 'guided' || responseStyle === 'natural' || responseStyle === 'concise' || responseStyle === 'engineer' || responseStyle === 'academic'
+    (responseStyle === 'guided' ||
+    responseStyle === 'natural' ||
+    responseStyle === 'concise' ||
+    responseStyle === 'engineer' ||
+    responseStyle === 'academic'
       ? (responseStyle as ArcResponseStyle)
       : 'academic');
 
-  const resolvedProvider =
-    provider ||
-    (model?.startsWith('gemini')
-      ? 'Google Gemini'
-      : model === 'openai-gateway'
-      ? 'OpenAI Gateway'
-      : undefined);
+  const envelope = buildReplacementEnvelope({
+    message,
+    modality: 'text',
+    history,
+    sessionId,
+    style: resolvedStyle,
+    depth,
+    presentation,
+    delivery,
+    attachments,
+    evidence,
+    vaultContext,
+    privacyMode: options.privacyMode,
+    memory: options.memory,
+    allowMemoryTransmission: options.allowMemoryTransmission,
+    stream: true,
+  });
+
+  const budgetCheck = validateClientPayloadBudget(envelope);
+  if (!budgetCheck.ok) {
+    const err = new ApiHttpError(budgetCheck.message ?? 'Request exceeds hosting size limit.', 413, {
+      code: 'PAYLOAD_TOO_LARGE',
+    });
+    if (onError) {
+      onError(err);
+      return;
+    }
+    throw err;
+  }
 
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
+      credentials: 'omit',
       signal,
-      headers: getAuthHeaders({
+      headers: {
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
-      }),
-      body: JSON.stringify({
-        message,
-        history,
-        model: model || undefined,
-        provider: resolvedProvider,
-        model_id: modelId || undefined,
-        response_style: responseStyle || undefined,
-        style: resolvedStyle,
-        privacy_mode: privacyMode || undefined,
-        stream: true,
-        vault_context: vaultContext,
-      }),
+      },
+      body: JSON.stringify(envelope),
     });
 
     if (!response.ok || !response.body) {
-      // If 4xx (client error), do not fire duplicate POST fallback: throw immediately
-      if (response.status >= 400 && response.status < 500) {
-        const errJson = await response.json().catch(() => null);
-        const errMsg = errJson?.error || errJson?.message || `Request failed with status ${response.status}`;
-        throw new Error(errMsg);
-      }
-      // Fallback to standard chat endpoint if streaming fails due to server/stream issues
-      const fallbackRes = await sendChatMessage(message, history, model, provider, modelId, privacyMode, resolvedStyle, vaultContext);
-      onChunk?.(fallbackRes.answer);
-      onDone?.(fallbackRes);
-      return;
+      if (signal?.aborted) return;
+      throw await parseApiErrorResponse(response, 'Request failed');
     }
 
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-
-    const processSseBlock = (block: string) => {
-      if (!block.trim()) return;
-
-      let eventType = 'message';
-      let dataStr = '';
-
-      const subLines = block.split('\n');
-      for (const sub of subLines) {
-        if (sub.startsWith('event:')) {
-          eventType = sub.replace('event:', '').trim();
-        } else if (sub.startsWith('data:')) {
-          dataStr = sub.replace('data:', '').trim();
-        }
-      }
-
-      if (!dataStr) return;
-
-      let parsed: Record<string, any>;
-      try {
-        parsed = JSON.parse(dataStr);
-      } catch {
-        // ignore malformed non-JSON SSE line
-        return;
-      }
-
-      if (eventType === 'step' && parsed?.step) {
-        onStep?.(parsed.step);
-      } else if (eventType === 'chunk' && parsed?.chunk) {
-        onChunk?.(parsed.chunk);
-      } else if (eventType === 'error') {
-        const err = new Error(parsed?.message || parsed?.answer || 'Stream error');
-        if (onError) {
-          onError(err);
-          return;
-        }
-        throw err;
-      } else if (eventType === 'done') {
-        const chatRes: ChatResponse = {
-          answer: parsed?.answer || '',
-          provider: parsed?.provider || 'ARC Core',
-          model_id: parsed?.model_id || 'arc-auto',
-          status: parsed?.status || 'success',
-          error_type: parsed?.error_type || null,
-          fallback_used: parsed?.fallback_used ?? false,
-          attempts: parsed?.attempts ?? 1,
-        };
-        onDone?.(chatRes);
-      }
-    };
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) {
-        buffer += decoder.decode();
-        break;
-      }
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        processSseBlock(line);
-      }
-    }
-
-    // Process any remaining tail block in buffer after stream ends
-    if (buffer.trim()) {
-      const remainingLines = buffer.split('\n\n');
-      for (const line of remainingLines) {
-        processSseBlock(line);
-      }
-    }
+    await consumeSseOrJsonResponse({
+      response,
+      signal,
+      callbacks: { onStep, onChunk, onBlock, onNotice, onDone, onError },
+    });
   } catch (err: unknown) {
-    if ((err as Error)?.name === 'AbortError') {
+    if ((err as Error)?.name === 'AbortError' || signal?.aborted) {
       return;
     }
     if (onError) {
@@ -696,56 +900,3 @@ export async function streamChatMessage(
     }
   }
 }
-
-
-
-export interface VoicePersona {
-  id: string;
-  name: string;
-  default_pitch: string;
-  default_rate: string;
-  gender: string;
-  accent: string;
-}
-
-export interface VoicesResponse {
-  default: string;
-  personas: VoicePersona[];
-}
-
-export interface STTResponse {
-  text: string;
-}
-
-export async function fetchVoices(): Promise<VoicesResponse> {
-  const res = await fetch('/api/voices');
-  if (!res.ok) throw new Error('Failed to fetch voices');
-  return res.json();
-}
-
-export async function speechToText(blob: Blob, filename = 'speech.webm'): Promise<STTResponse> {
-  const formData = new FormData();
-  formData.append('file', blob, filename);
-  const res = await fetch('/api/stt', { method: 'POST', body: formData });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as { error?: string }).error || `STT failed: ${res.status}`);
-  }
-  return res.json();
-}
-
-export async function textToSpeech(text: string, voice?: string, rate?: string, pitch?: string): Promise<Blob> {
-  const res = await fetch('/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, voice, rate, pitch }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as { error?: string }).error || `TTS failed: ${res.status}`);
-  }
-  return res.blob();
-}
-
-
-

@@ -1,0 +1,3502 @@
+{
+  "packId": "arc-etc-core",
+  "packVersion": "1.3.0",
+  "schemaVersion": "1.0.0",
+  "entries": [
+    {
+      "id": "net_ohms_law",
+      "subject": "network_theory",
+      "topic": "Resistive Circuits",
+      "title": "Ohm's Law",
+      "aliases": [
+        "ohmic resistance",
+        "linear resistor law"
+      ],
+      "keywords": [
+        "ohm",
+        "ohms law",
+        "resistor",
+        "resistance",
+        "voltage",
+        "current",
+        "ohmic",
+        "passive sign convention"
+      ],
+      "symbols": [
+        {
+          "symbol": "V",
+          "meaning": "Voltage across the element",
+          "unit": "V",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "I",
+          "meaning": "Current through the element",
+          "unit": "A",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "R",
+          "meaning": "Electrical resistance",
+          "unit": "Ω",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "In a linear ohmic conductor at constant temperature, the voltage V across a passive resistor is proportional to current I (V = I·R under passive sign convention, with current entering the positive voltage terminal).",
+      "equations": [
+        {
+          "latex": "V = I \\cdot R",
+          "description": "Linear V-I relation (passive sign convention)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "R = \\frac{V}{I}",
+          "description": "Ohmic resistance for I != 0",
+          "conceptualOnly": true
+        }
+      ],
+      "variables": [
+        {
+          "name": "V",
+          "meaning": "Terminal potential difference",
+          "unit": "V"
+        },
+        {
+          "name": "I",
+          "meaning": "Branch current",
+          "unit": "A"
+        },
+        {
+          "name": "R",
+          "meaning": "Resistance",
+          "unit": "Ω"
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "mV",
+        "A",
+        "mA",
+        "Ω",
+        "kΩ",
+        "MΩ"
+      ],
+      "physicalPrinciples": [
+        "Linear drift-velocity proportionality to electric field in metallic conductors at steady temperature."
+      ],
+      "applicabilityConditions": [
+        "Linear, time-invariant ohmic resistor with constant R under passive sign convention."
+      ],
+      "assumptionsAndLimitations": [
+        "Inapplicable to non-ohmic/nonlinear devices (diodes, transistors, varistors) or filaments with strong self-heating; AC reactive circuits generalize R to complex impedance Z."
+      ],
+      "commonMisconceptions": [
+        "V/I at a single bias point on a diode curve is static DC resistance, not constant ohmic resistance.",
+        "Reversing current reference polarity relative to V introduces a minus sign (V = -I·R)."
+      ],
+      "relatedConceptIds": [
+        "net_kcl",
+        "net_kvl",
+        "net_series_parallel_resistors"
+      ],
+      "executableFormulaIds": [
+        "elec_ohms_law_voltage",
+        "elec_ohms_law_current",
+        "elec_ohms_law_resistance"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch2",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 2: Ohm's Law",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/DC/DC_2.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_kcl",
+      "subject": "network_theory",
+      "topic": "Kirchhoff's Laws",
+      "title": "Kirchhoff's Current Law (KCL)",
+      "aliases": [
+        "KCL",
+        "junction rule",
+        "nodal rule",
+        "Kirchhoffs current law"
+      ],
+      "keywords": [
+        "kirchhoff",
+        "kcl",
+        "current",
+        "node",
+        "junction",
+        "charge conservation",
+        "nodal analysis"
+      ],
+      "symbols": [
+        {
+          "symbol": "I_k",
+          "meaning": "k-th branch current connected to a node",
+          "unit": "A",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "At any lumped circuit node (or closed surface cutting wires), the algebraic sum of instantaneous currents entering equals the sum leaving.",
+      "equations": [
+        {
+          "latex": "\\sum I_{\\text{in}} = \\sum I_{\\text{out}}",
+          "description": "Nodal current balance",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "\\sum_{k=1}^{N} I_k(t) = 0",
+          "description": "Signed nodal current sum",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "A",
+        "mA",
+        "µA"
+      ],
+      "physicalPrinciples": [
+        "Conservation of electric charge with zero net charge accumulation at an ideal node."
+      ],
+      "applicabilityConditions": [
+        "Lumped-element regime (dimensions << shortest wavelength) with no unmodeled charge accumulation on the node."
+      ],
+      "assumptionsAndLimitations": [
+        "Applies to instantaneous, DC, and AC phasor currents in linear or nonlinear lumped circuits; fails at distributed RF interconnects unless parasitic capacitance/displacement current is modeled."
+      ],
+      "commonMisconceptions": [
+        "KCL holds for nonlinear and time-varying components as well as linear resistors."
+      ],
+      "relatedConceptIds": [
+        "net_kvl",
+        "net_ohms_law",
+        "net_voltage_divider_loading"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch6_kcl",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 6: Divider Circuits and Kirchhoff's Laws",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/DC/DC_6.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_kvl",
+      "subject": "network_theory",
+      "topic": "Kirchhoff's Laws",
+      "title": "Kirchhoff's Voltage Law (KVL)",
+      "aliases": [
+        "KVL",
+        "loop rule",
+        "mesh rule",
+        "Kirchhoffs voltage law"
+      ],
+      "keywords": [
+        "kirchhoff",
+        "kvl",
+        "voltage",
+        "loop",
+        "mesh",
+        "energy conservation",
+        "potential difference"
+      ],
+      "symbols": [
+        {
+          "symbol": "V_k",
+          "meaning": "k-th branch voltage around a closed loop",
+          "unit": "V",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "The algebraic sum of all branch voltage drops and rises around any closed loop in a lumped circuit is zero at every instant.",
+      "equations": [
+        {
+          "latex": "\\sum_{k=1}^{M} V_k(t) = 0",
+          "description": "Signed loop voltage sum",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "mV",
+        "kV"
+      ],
+      "physicalPrinciples": [
+        "Conservation of energy in a conservative quasi-static electric field."
+      ],
+      "applicabilityConditions": [
+        "Lumped-element quasi-static regime with negligible changing magnetic flux linking the physical loop outside lumped inductors."
+      ],
+      "assumptionsAndLimitations": [
+        "Applies to loops with linear, nonlinear, passive, or active lumped elements; external Faraday induction requires explicit coupled-inductor or induced-EMF terms."
+      ],
+      "commonMisconceptions": [
+        "A loop need not be a continuous wire path; open-switch gap voltages also participate in KVL."
+      ],
+      "relatedConceptIds": [
+        "net_kcl",
+        "net_ohms_law",
+        "net_rc_transients"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch6_kvl",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 6: Divider Circuits and Kirchhoff's Laws",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/DC/DC_6.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_series_parallel_resistors",
+      "subject": "network_theory",
+      "topic": "Resistive Networks",
+      "title": "Series and Parallel Resistor Combinations",
+      "aliases": [
+        "series resistance",
+        "parallel resistance",
+        "equivalent resistance"
+      ],
+      "keywords": [
+        "series",
+        "parallel",
+        "equivalent resistance",
+        "resistors",
+        "conductance",
+        "branch current"
+      ],
+      "explanation": "Series resistors carry identical current with no intermediate taps (Req = sum(Ri)). Parallel resistors share identical node pairs (1/Req = sum(1/Ri) for Ri > 0).",
+      "equations": [
+        {
+          "latex": "R_{\\text{eq,series}} = \\sum_{i=1}^{n} R_i",
+          "description": "Series equivalent",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "R_{\\text{eq,parallel}} = \\left(\\sum_{i=1}^{n} \\frac{1}{R_i}\\right)^{-1}",
+          "description": "Parallel equivalent (Ri > 0)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Ω",
+        "kΩ",
+        "MΩ",
+        "mΩ"
+      ],
+      "physicalPrinciples": [
+        "KCL current continuity (series) and KVL shared node-pair voltage (parallel)."
+      ],
+      "applicabilityConditions": [
+        "Series requires no intermediate branch taps; parallel conductance sum requires Ri > 0 (an ideal 0 Ω parallel branch shorts the node pair to R_eq = 0 Ω)."
+      ],
+      "assumptionsAndLimitations": [
+        "Assumes ideal interconnects and linear passive resistors; bridge or delta/wye networks generally require network transforms rather than simple series/parallel reduction."
+      ],
+      "relatedConceptIds": [
+        "net_ohms_law",
+        "net_kcl",
+        "net_kvl",
+        "net_voltage_divider_loading"
+      ],
+      "executableFormulaIds": [
+        "elec_series_resistance",
+        "elec_parallel_resistance"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch5",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 5: Series and Parallel Circuits",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/DC/DC_5.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_voltage_divider_loading",
+      "subject": "network_theory",
+      "topic": "Resistive Networks",
+      "title": "Voltage Divider and Loading Effect",
+      "aliases": [
+        "voltage divider",
+        "potential divider",
+        "loaded divider",
+        "unloaded voltage divider"
+      ],
+      "keywords": [
+        "voltage divider",
+        "loading effect",
+        "unloaded",
+        "loaded",
+        "load resistor",
+        "R1",
+        "R2",
+        "Vout"
+      ],
+      "explanation": "In a two-resistor divider (R1 from Vin to Vout, R2 from Vout to reference), Vout = Vin·R2/(R1+R2) is exact only when output load current is zero (I_load = 0), and serves as an approximation only when a finite load satisfies R_L >> R1 || R2. Connecting finite load R_L in parallel with R2 lowers the effective lower resistance to R2 || R_L and drops Vout.",
+      "equations": [
+        {
+          "latex": "V_{\\text{out,unloaded}} = V_{\\text{in}} \\frac{R_2}{R_1 + R_2}",
+          "description": "Exact open-circuit divider (I_load = 0)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "V_{\\text{out,loaded}} = V_{\\text{in}} \\frac{R_2 \\parallel R_L}{R_1 + (R_2 \\parallel R_L)}",
+          "description": "Loaded divider for finite R_L > 0",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "Ω",
+        "kΩ",
+        "MΩ"
+      ],
+      "physicalPrinciples": [
+        "KVL across series resistance and KCL current division at the output node."
+      ],
+      "applicabilityConditions": [
+        "Exact unloaded relation requires I_load = 0 with R1, R2 >= 0 and R1 + R2 > 0; large-load approximation requires R_L >> R1 || R2.",
+        "Loaded relation requires linear passive R_L > 0 connected between Vout and the R2 return node."
+      ],
+      "assumptionsAndLimitations": [
+        "Putting R1 in the numerator yields the drop across R1 instead of Vout across R2; resistive dividers do not regulate voltage under varying loads."
+      ],
+      "commonMisconceptions": [
+        "Using the exact unloaded equation when an ADC input, voltmeter, or stage draws non-negligible current."
+      ],
+      "relatedConceptIds": [
+        "net_series_parallel_resistors",
+        "net_thevenin_norton",
+        "prac_multimeter_loading"
+      ],
+      "executableFormulaIds": [
+        "elec_voltage_divider_unloaded"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch6_divider",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 6: Divider Circuits And Kirchhoff's Laws",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/DC_6.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_thevenin_norton",
+      "subject": "network_theory",
+      "topic": "Network Theorems",
+      "title": "Thévenin's and Norton's Theorems",
+      "aliases": [
+        "Thevenin theorem",
+        "Norton theorem",
+        "Thevenin equivalent",
+        "Norton equivalent",
+        "source transformation"
+      ],
+      "keywords": [
+        "thevenin",
+        "norton",
+        "equivalent",
+        "open circuit voltage",
+        "short circuit current",
+        "Vth",
+        "Rth",
+        "In"
+      ],
+      "symbols": [
+        {
+          "symbol": "V_th",
+          "meaning": "Thévenin open-circuit equivalent port voltage",
+          "unit": "V",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "Any linear two-terminal network can be replaced at its port by an equivalent voltage source Vth (= V_oc) in series with Rth (Thévenin) or current source IN (= Vth/Rth = I_sc) in parallel with RN = Rth (Norton) whenever the port V-I curve is non-degenerate.",
+      "equations": [
+        {
+          "latex": "V_{\\text{th}} = V_{\\text{oc}}, \\quad I_N = I_{\\text{sc}}, \\quad R_{\\text{th}} = \\frac{V_{\\text{oc}}}{I_{\\text{sc}}}",
+          "description": "Non-degenerate linear port equivalence",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "A",
+        "Ω",
+        "kΩ"
+      ],
+      "physicalPrinciples": [
+        "Linearity of network equations preserving identical terminal V-I behavior for any external load."
+      ],
+      "applicabilityConditions": [
+        "Internal network must be linear (including linear dependent sources; no external cross-port control variables).",
+        "With dependent sources present, do not compute Rth merely by zeroing independent sources—use V_oc / I_sc or, when V_oc = 0 and I_sc = 0 (0/0), apply an external port test source V_test / I_test."
+      ],
+      "assumptionsAndLimitations": [
+        "Degenerate ideal voltage sources (Rth = 0) lack a Norton form and ideal current sources (Rth = infinity) lack a Thévenin form; internal power dissipation is not preserved."
+      ],
+      "relatedConceptIds": [
+        "net_superposition",
+        "net_voltage_divider_loading"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch10_thev_norton",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 10: DC Network Analysis (Thevenin's and Norton's Theorems)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/DC_10.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_superposition",
+      "subject": "network_theory",
+      "topic": "Network Theorems",
+      "title": "Superposition Theorem",
+      "aliases": [
+        "superposition principle",
+        "circuit superposition"
+      ],
+      "keywords": [
+        "superposition",
+        "linear circuit",
+        "independent source",
+        "dependent source",
+        "kill sources"
+      ],
+      "explanation": "In a linear circuit with multiple independent sources, any branch voltage or current equals the algebraic sum of responses from each independent source acting alone (other independent voltage sources shorted, current sources opened).",
+      "applicableUnits": [
+        "V",
+        "A"
+      ],
+      "physicalPrinciples": [
+        "Additivity and homogeneity of linear network equations."
+      ],
+      "applicabilityConditions": [
+        "All elements must be linear; dependent sources remain active in every sub-circuit."
+      ],
+      "assumptionsAndLimitations": [
+        "Cannot sum power directly (P = I²R is nonlinear: sum V or I first, then compute P); invalid for nonlinear diodes or saturated transistors."
+      ],
+      "relatedConceptIds": [
+        "net_thevenin_norton",
+        "sig_lti_systems"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch10_superposition",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 10: DC Network Analysis (Superposition Theorem)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/DC_10.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_rc_transients",
+      "subject": "network_theory",
+      "topic": "First-Order Transients",
+      "title": "First-Order RC Transient Behavior",
+      "aliases": [
+        "RC time constant",
+        "RC charging and discharging",
+        "tau = RC"
+      ],
+      "keywords": [
+        "rc transient",
+        "time constant",
+        "tau",
+        "capacitor charging",
+        "discharging",
+        "exponential",
+        "step response"
+      ],
+      "symbols": [
+        {
+          "symbol": "τ",
+          "meaning": "RC time constant",
+          "unit": "s",
+          "caseSensitive": false
+        }
+      ],
+      "explanation": "A first-order RC circuit obeys a linear differential equation with time constant τ = R_th·C. Under finite current, capacitor voltage cannot jump instantaneously and moves exponentially from v_C(0+) toward v_C(∞).",
+      "equations": [
+        {
+          "latex": "\\tau = R_{\\text{th}} C",
+          "description": "First-order time constant",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "v_C(t) = v_C(\\infty) + [v_C(0^+) - v_C(\\infty)] e^{-t/\\tau}",
+          "description": "Step response (t >= 0)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "s",
+        "ms",
+        "µs",
+        "Ω",
+        "kΩ",
+        "F",
+        "µF",
+        "nF",
+        "pF"
+      ],
+      "physicalPrinciples": [
+        "Capacitor energy storage (i_C = C · dv_C/dt) with KVL."
+      ],
+      "applicabilityConditions": [
+        "Single equivalent capacitance C driven through positive Thévenin resistance R_th > 0 with constant R, C and constant forcing (step input for t >= 0)."
+      ],
+      "assumptionsAndLimitations": [
+        "Higher-order multi-capacitor networks have multiple time constants; ignores parasitic inductance and ESR unless modeled in R_th."
+      ],
+      "relatedConceptIds": [
+        "net_kvl",
+        "net_thevenin_norton",
+        "ana_rc_cutoff_frequency"
+      ],
+      "executableFormulaIds": [
+        "elec_rc_time_constant"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch16_rc",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 16: RC And L/R Time Constants",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/DC_16.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "net_rlc_resonance",
+      "subject": "network_theory",
+      "topic": "AC Resonance",
+      "title": "Series and Parallel RLC Resonance",
+      "aliases": [
+        "RLC resonance",
+        "resonant frequency",
+        "quality factor",
+        "Q factor",
+        "RLC tank"
+      ],
+      "keywords": [
+        "resonance",
+        "resonant frequency",
+        "rlc",
+        "rlc tank",
+        "tank circuit",
+        "quality factor",
+        "q factor",
+        "bandwidth",
+        "reactance",
+        "inductor",
+        "capacitor"
+      ],
+      "explanation": "RLC resonance occurs when inductive and capacitive reactances cancel at ω_0 = 1/√(LC). Quality factor is Q_series = (1/R)√(L/C) for series RLC and Q_parallel = R√(C/L) for parallel RLC, with BW = f_0 / Q.",
+      "equations": [
+        {
+          "latex": "f_0 = \\frac{1}{2\\pi\\sqrt{L C}}, \\quad BW = \\frac{f_0}{Q}",
+          "description": "Ideal LC resonant frequency and -3 dB bandwidth",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "Q_{\\text{series}} = \\frac{1}{R}\\sqrt{\\frac{L}{C}}, \\quad Q_{\\text{parallel}} = R\\sqrt{\\frac{C}{L}}",
+          "description": "Series vs. parallel RLC quality factor",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Hz",
+        "kHz",
+        "MHz",
+        "H",
+        "mH",
+        "µH",
+        "F",
+        "nF",
+        "pF"
+      ],
+      "physicalPrinciples": [
+        "Cyclic energy exchange between magnetic field in L and electric field in C."
+      ],
+      "applicabilityConditions": [
+        "Linear L, C, R in sinusoidal steady state; lossy low-Q parallel tanks shift unity-power-factor frequency below 1/(2π√(LC))."
+      ],
+      "assumptionsAndLimitations": [
+        "Series resonance minimizes impedance (current peaks) while parallel maximizes impedance (voltage peaks); high-Q magnification can exceed supply voltage across L and C."
+      ],
+      "relatedConceptIds": [
+        "math_complex_phasors",
+        "ana_rc_cutoff_frequency"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol2_ch6_resonance",
+          "title": "Lessons In Electric Circuits, Vol. II (AC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 6: Resonance",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/AC_6.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "dev_pn_junction_diode",
+      "subject": "electronic_devices",
+      "topic": "PN Junctions and Diodes",
+      "title": "PN Junction and Semiconductor Diode Biasing",
+      "aliases": [
+        "PN junction",
+        "semiconductor diode",
+        "diode",
+        "forward bias",
+        "reverse bias",
+        "Shockley diode"
+      ],
+      "keywords": [
+        "pn junction",
+        "diode",
+        "forward bias",
+        "reverse bias",
+        "depletion region",
+        "knee voltage",
+        "breakdown",
+        "zener"
+      ],
+      "explanation": "A PN junction conducts continuously with exponential forward-current dependence under the Shockley equation I_D = I_S(e^{V_D/(nV_T)} - 1) for any V_D > 0 (not starting abruptly at 0.7 V), while reverse bias widens the depletion region until reverse breakdown. The ~0.7 V figure is only an approximate piecewise model for silicon PN diodes at typical mA-range forward currents near room temperature.",
+      "equations": [
+        {
+          "latex": "I_D = I_S \\left(e^{V_D / (n V_T)} - 1\\right)",
+          "description": "Continuous Shockley diode equation",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "mV",
+        "A",
+        "mA",
+        "µA",
+        "nA"
+      ],
+      "physicalPrinciples": [
+        "Drift-diffusion carrier transport across a p-n depletion barrier."
+      ],
+      "applicabilityConditions": [
+        "Shockley model applies below high-level injection, bulk series-resistance drop, and reverse breakdown; V_T = kT/q (~25.8 mV at 300 K) and I_S depend strongly on temperature."
+      ],
+      "assumptionsAndLimitations": [
+        "Real silicon diodes show practical reverse leakage exceeding ideal -I_S due to space-charge generation and surface leakage (rising rapidly with temperature); silicon forward drop decreases (~ -2 mV/°C) and Schottky/Ge diodes sit below ~0.7 V."
+      ],
+      "relatedConceptIds": [
+        "dev_bjt_operating_regions",
+        "net_ohms_law"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol3_ch3_diodes",
+          "title": "Lessons In Electric Circuits, Vol. III (Semiconductors)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 3: Diodes and Rectifiers",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/SEMI_3.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "dev_bjt_operating_regions",
+      "subject": "electronic_devices",
+      "topic": "Bipolar Junction Transistors",
+      "title": "Bipolar Junction Transistor (BJT) Operating Regions",
+      "aliases": [
+        "BJT",
+        "bipolar junction transistor",
+        "BJT operating regions",
+        "BJT active saturation cutoff"
+      ],
+      "keywords": [
+        "bjt",
+        "bipolar junction transistor",
+        "cutoff",
+        "active region",
+        "saturation",
+        "base",
+        "collector",
+        "emitter",
+        "beta"
+      ],
+      "explanation": "NPN BJT regions depend on junction bias: cutoff (BE & BC reverse, I_C ≈ 0), forward-active (BE forward, BC reverse, I_C ≈ β·I_B), saturation (both forward, V_CE ≈ V_CE(sat) ~0.1–0.3 V, I_C < β·I_B), and reverse-active (BE reverse, BC forward, low reverse β_R).",
+      "equations": [
+        {
+          "latex": "I_E = I_B + I_C",
+          "description": "Terminal KCL",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "I_C \\approx \\beta I_B",
+          "description": "Forward-active gain only",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "mV",
+        "A",
+        "mA",
+        "µA"
+      ],
+      "physicalPrinciples": [
+        "Minority-carrier injection across forward-biased BE collected by reverse-biased BC."
+      ],
+      "applicabilityConditions": [
+        "I_C = β·I_B holds ONLY in forward-active mode (never in saturation or cutoff); PNP reverses all polarities."
+      ],
+      "assumptionsAndLimitations": [
+        "β varies with device, current, and temperature; BJT saturation (low V_CE switch) differs from MOSFET saturation (constant-current amplifier)."
+      ],
+      "commonMisconceptions": [
+        "Applying I_C = β·I_B in saturation or equating BJT saturation with MOSFET saturation."
+      ],
+      "relatedConceptIds": [
+        "dev_pn_junction_diode",
+        "dev_mosfet_regions",
+        "ana_ce_amplifier"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol3_ch4_bjt",
+          "title": "Lessons In Electric Circuits, Vol. III (Semiconductors)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 4: Bipolar Junction Transistors",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/SEMI_4.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "dev_jfet_characteristics",
+      "subject": "electronic_devices",
+      "topic": "Field-Effect Transistors",
+      "title": "Junction Field-Effect Transistor (JFET) Operation",
+      "aliases": [
+        "JFET",
+        "junction field-effect transistor",
+        "JFET pinch-off"
+      ],
+      "keywords": [
+        "jfet",
+        "field effect transistor",
+        "pinch off",
+        "idss",
+        "vgsoff",
+        "ohmic region",
+        "gate source"
+      ],
+      "symbols": [
+        {
+          "symbol": "I_DSS",
+          "meaning": "Zero-gate-voltage saturation drain current (in pinch-off)",
+          "unit": "A",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "V_GS(off)",
+          "meaning": "Gate-source cutoff (pinch-off) voltage",
+          "unit": "V",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "An n-channel JFET is a normally-on depletion device modulated by a reverse-biased gate-channel PN junction (V_GS <= 0). In the ohmic (triode) region (V_DS < V_GS - V_GS(off)), the channel acts as a voltage-controlled resistor and I_D varies with V_DS; in the saturation (pinch-off / constant-current) region (V_DS >= V_GS - V_GS(off)), I_D follows Shockley's square law from I_DSS (at V_GS = 0) down to cutoff at V_GS <= V_GS(off).",
+      "equations": [
+        {
+          "latex": "I_D = I_{DSS}\\left(1 - \\frac{V_{GS}}{V_{GS(\\text{off})}}\\right)^2",
+          "description": "Shockley square law in saturation/pinch-off only",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "mA",
+        "µA",
+        "Ω"
+      ],
+      "physicalPrinciples": [
+        "Reverse-biased PN junction depletion width modulating majority-carrier channel conductance."
+      ],
+      "applicabilityConditions": [
+        "Shockley equation and I_DSS interpretation apply strictly in the saturation (pinch-off) region with V_GS(off) <= V_GS <= 0 and V_DS >= V_GS - V_GS(off) (reverse-biased gate)."
+      ],
+      "assumptionsAndLimitations": [
+        "Invalid in ohmic region (V_DS < V_GS - V_GS(off)) or below cutoff; guard against forward-biasing the gate junction or exceeding BV_GSS breakdown, and note wide datasheet I_DSS/V_GS(off) spread."
+      ],
+      "relatedConceptIds": [
+        "dev_pn_junction_diode",
+        "dev_mosfet_regions"
+      ],
+      "sources": [
+        {
+          "id": "wilson_ipe_3_11_jfet",
+          "title": "Introduction to Physical Electronics",
+          "authorOrOrg": "Bill Wilson (Rice University / OpenStax CNX / Engineering LibreTexts)",
+          "locator": "Ch. 3, Sec. 3.11: JFET",
+          "url": "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Introduction_to_Physical_Electronics_(Wilson)/03%3A_FETs/3.11%3A_JFET",
+          "license": "CC BY 1.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "dev_mosfet_regions",
+      "subject": "electronic_devices",
+      "topic": "MOSFETs",
+      "title": "MOSFET Threshold Voltage and Operating Regions",
+      "aliases": [
+        "MOSFET",
+        "MOSFET operating regions",
+        "enhancement MOSFET",
+        "triode saturation cutoff"
+      ],
+      "keywords": [
+        "mosfet",
+        "threshold voltage",
+        "vth",
+        "triode",
+        "linear region",
+        "ohmic region",
+        "saturation",
+        "cutoff",
+        "channel"
+      ],
+      "symbols": [
+        {
+          "symbol": "V_th",
+          "meaning": "MOSFET gate-source threshold voltage",
+          "unit": "V",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "V_GS",
+          "meaning": "Gate-to-source voltage",
+          "unit": "V",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "V_DS",
+          "meaning": "Drain-to-source voltage",
+          "unit": "V",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "In an n-channel enhancement MOSFET, cutoff is V_GS < V_th (I_D ≈ 0). For V_GS >= V_th: V_DS < V_GS - V_th gives triode/ohmic (voltage-controlled resistor), while V_DS >= V_GS - V_th gives saturation (pinched-off constant-current amplifier).",
+      "equations": [
+        {
+          "latex": "I_D = \\frac{1}{2}\\mu_n C_{ox}\\frac{W}{L}(V_{GS} - V_{\\text{th}})^2 (1 + \\lambda V_{DS})",
+          "description": "Long-channel nMOS saturation",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "mV",
+        "A",
+        "mA",
+        "µA"
+      ],
+      "physicalPrinciples": [
+        "Electric-field-induced inversion channel beneath an insulated gate oxide."
+      ],
+      "applicabilityConditions": [
+        "Inequalities shown are for n-channel enhancement (p-channel inverts voltage signs); weak subthreshold conduction persists below V_th."
+      ],
+      "assumptionsAndLimitations": [
+        "MOSFET saturation is active constant-current mode (unlike BJT); respect gate-oxide breakdown |V_GS| < V_GS(max), body effect (V_SB != 0), and short-channel deviation from square law."
+      ],
+      "commonMisconceptions": [
+        "Equating MOSFET saturation with BJT saturation."
+      ],
+      "relatedConceptIds": [
+        "dev_bjt_operating_regions",
+        "dev_jfet_characteristics"
+      ],
+      "sources": [
+        {
+          "id": "wilson_ipe_3_5_mos_regimes",
+          "title": "Introduction to Physical Electronics",
+          "authorOrOrg": "Bill Wilson (Rice University / OpenStax CNX / Engineering LibreTexts)",
+          "locator": "Ch. 3, Sec. 3.5: MOS Regimes",
+          "url": "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Electronics/Introduction_to_Physical_Electronics_(Wilson)/03%3A_FETs/3.05%3A_MOS_Regimes",
+          "license": "CC BY 1.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "ana_ce_amplifier",
+      "subject": "analog_electronics",
+      "topic": "Transistor Amplifiers",
+      "title": "Common-Emitter (CE) BJT Amplifier",
+      "aliases": [
+        "CE amplifier",
+        "common-emitter amplifier",
+        "common emitter",
+        "CE"
+      ],
+      "keywords": [
+        "common emitter",
+        "ce amplifier",
+        "bjt amplifier",
+        "biasing",
+        "q-point",
+        "phase inversion",
+        "small signal",
+        "voltage gain",
+        "emitter degeneration"
+      ],
+      "explanation": "A Common-Emitter (CE) BJT amplifier applies the input to the base and takes the inverted output at the collector, either with a bypassed emitter (high gain A_v ≈ -g_m(R_C||R_L)) or with unbypassed emitter degeneration R_E (lower, stabilized gain A_v ≈ -g_m(R_C||R_L)/(1 + g_m R_E)).",
+      "equations": [
+        {
+          "latex": "A_v \\approx -g_m (R_C \\parallel R_L) \\quad \\text{(bypassed)}",
+          "description": "Midband gain with bypassed emitter (r_o neglected)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "A_v \\approx -\\frac{g_m (R_C \\parallel R_L)}{1 + g_m R_E} \\quad \\text{(degenerated)}",
+          "description": "Midband gain with unbypassed emitter R_E",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "mV",
+        "mA",
+        "Ω",
+        "kΩ"
+      ],
+      "physicalPrinciples": [
+        "Small-signal transconductance modulation in forward-active BJT biasing with optional local emitter feedback."
+      ],
+      "applicabilityConditions": [
+        "Forward-active Q-point with headroom above V_CE(sat) and below cutoff, midband frequencies (coupling/bypass caps shorted, device capacitances open), and small-signal v_be << V_T."
+      ],
+      "assumptionsAndLimitations": [
+        "Large signals clip against rails/cutoff; finite Early resistance r_o and finite coupling/bypass capacitor reactance lower midband gain."
+      ],
+      "relatedConceptIds": [
+        "dev_bjt_operating_regions",
+        "ana_ideal_opamp_feedback"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol3_ch4_ce_amp",
+          "title": "Lessons In Electric Circuits, Vol. III (Semiconductors)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 4: Bipolar Junction Transistors (Common-Emitter Amplifier)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/SEMI_4.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "ana_ideal_opamp_feedback",
+      "subject": "analog_electronics",
+      "topic": "Operational Amplifiers",
+      "title": "Ideal Operational Amplifier and Negative Feedback",
+      "aliases": [
+        "op-amp",
+        "ideal op-amp",
+        "operational amplifier negative feedback",
+        "op-amp negative feedback",
+        "virtual short",
+        "virtual ground"
+      ],
+      "keywords": [
+        "operational amplifier",
+        "op-amp",
+        "op amp",
+        "negative feedback",
+        "virtual short",
+        "virtual ground",
+        "supply rails",
+        "open loop gain"
+      ],
+      "explanation": "An ideal op-amp assumes infinite open-loop gain A_OL, infinite input impedance (zero input currents), and zero output impedance. Under active negative feedback and linear output inside supply rails, differential input voltage v_+ - v_- approaches zero (virtual short).",
+      "applicableUnits": [
+        "V",
+        "mV",
+        "Hz",
+        "MHz",
+        "V/µs"
+      ],
+      "physicalPrinciples": [
+        "High-gain differential amplification stabilized by negative feedback to the inverting terminal."
+      ],
+      "applicabilityConditions": [
+        "Virtual short (v_+ ≈ v_-) requires ACTIVE negative feedback and linear non-saturated output within supply rails and current limits."
+      ],
+      "assumptionsAndLimitations": [
+        "Invalid for open-loop/positive-feedback comparators or rail-saturated outputs; real op-amps have finite A_OL (GBW rolloff), slew rate, and input offset."
+      ],
+      "commonMisconceptions": [
+        "Applying v_+ = v_- to comparators or saturated op-amps, or mistaking virtual ground for a physical short."
+      ],
+      "relatedConceptIds": [
+        "ana_inverting_noninverting_opamp",
+        "ana_rc_cutoff_frequency"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol3_ch8_opamp_fb",
+          "title": "Lessons In Electric Circuits, Vol. III (Semiconductors)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 8: Operational Amplifiers (Negative Feedback)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/SEMI_8.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "ana_inverting_noninverting_opamp",
+      "subject": "analog_electronics",
+      "topic": "Operational Amplifiers",
+      "title": "Inverting and Non-Inverting Op-Amp Amplifiers",
+      "aliases": [
+        "inverting amplifier",
+        "non-inverting amplifier",
+        "op-amp gain"
+      ],
+      "keywords": [
+        "inverting",
+        "non-inverting",
+        "op-amp",
+        "voltage gain",
+        "Rf",
+        "Rin",
+        "input impedance",
+        "closed loop"
+      ],
+      "explanation": "With active negative feedback inside supply rails, an inverting op-amp gives Av = -Rf/Rin (input impedance ≈ Rin), while a non-inverting op-amp gives Av = 1 + Rf/R1 (very high input impedance).",
+      "equations": [
+        {
+          "latex": "A_{v,\\text{inv}} = -\\frac{R_f}{R_{\\text{in}}}",
+          "description": "Ideal inverting gain",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "A_{v,\\text{non-inv}} = 1 + \\frac{R_f}{R_1}",
+          "description": "Ideal non-inverting gain",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Ω",
+        "kΩ",
+        "MΩ",
+        "V"
+      ],
+      "physicalPrinciples": [
+        "Negative feedback enforcing virtual short (v_- ≈ v_+) and nodal KCL."
+      ],
+      "applicabilityConditions": [
+        "Active negative feedback path within linear supply-rail swing, GBW, and slew-rate limits."
+      ],
+      "assumptionsAndLimitations": [
+        "Breaks down at supply-rail clipping or when source impedance is non-negligible vs. Rin; closed-loop bandwidth scales inversely with noise gain."
+      ],
+      "relatedConceptIds": [
+        "ana_ideal_opamp_feedback"
+      ],
+      "executableFormulaIds": [
+        "elec_inverting_opamp_gain"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol3_ch8_opamp_inv",
+          "title": "Lessons In Electric Circuits, Vol. III (Semiconductors)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 8: Operational Amplifiers (Inverting and Non-Inverting Stages)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/SEMI_8.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "ana_rc_cutoff_frequency",
+      "subject": "analog_electronics",
+      "topic": "Passive and Active Filters",
+      "title": "First-Order RC Filters and Cutoff Frequency",
+      "aliases": [
+        "RC cutoff frequency",
+        "corner frequency",
+        "-3 dB frequency",
+        "RC low-pass and high-pass filters"
+      ],
+      "keywords": [
+        "rc cutoff",
+        "cutoff frequency",
+        "corner frequency",
+        "low-pass",
+        "high-pass",
+        "filter",
+        "-3 db",
+        "half power"
+      ],
+      "symbols": [
+        {
+          "symbol": "f_c",
+          "meaning": "Half-power (-3 dB) cutoff frequency",
+          "unit": "Hz",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "For an ideal-source, unloaded single-pole passive RC filter, f_c = 1/(2πRC) Hz marks the -3 dB half-power corner where |X_C| = R and |H(jf_c)| = 1/√2 (≈ 0.707); the low-pass topology (series R, shunt C) has −45° phase at f_c, whereas the high-pass topology (series C, shunt R) has +45° phase at f_c. R and C alone determine f_c, not low-pass vs. high-pass topology. For a standard series-R, shunt-C low-pass stage with negligible source resistance (R_s << R) and resistive output load R_L, the effective resistance becomes R || R_L, passband gain becomes R_L/(R + R_L), and pole frequency 1/(2π(R || R_L)C) increases relative to the unloaded circuit (with −3 dB cutoff measured relative to the loaded passband gain). Conversely, for an unloaded low-pass stage with series source resistance R_s, effective resistance becomes R + R_s, reducing the pole frequency to 1/(2π(R + R_s)C).",
+      "equations": [
+        {
+          "latex": "f_c = \\frac{1}{2\\pi R C}",
+          "description": "Ideal-source unloaded single-pole RC -3 dB cutoff (Hz)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "f_p = \\frac{1}{2\\pi (R \\parallel R_L) C}, \\quad A_{\\text{pb}} = \\frac{R_L}{R + R_L}",
+          "description": "Resistively loaded series-R, shunt-C low-pass pole and passband gain (R_s << R)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Hz",
+        "kHz",
+        "MHz",
+        "Ω",
+        "kΩ",
+        "µF",
+        "nF",
+        "pF"
+      ],
+      "physicalPrinciples": [
+        "Capacitive reactance X_C = 1/(2πfC) forming a frequency-dependent divider with R (complex impedance Z_C = -jX_C, 90° out of phase with R)."
+      ],
+      "applicabilityConditions": [
+        "Unloaded ideal-source formula f_c = 1/(2πRC) requires R_s << R and R_L >> R; low-pass vs. high-pass behavior depends strictly on circuit topology, not R and C alone.",
+        "Loaded low-pass formula applies to a linear passive series-R, shunt-C stage with negligible R_s and finite resistive load R_L > 0 across C; series R_s on an unloaded stage adds as R + R_s."
+      ],
+      "assumptionsAndLimitations": [
+        "Negligible source resistance (R_s << R) and negligible output loading (R_L >> R) are distinct assumptions: finite output load R_L in parallel with R raises the pole frequency to 1/(2π(R || R_L)C) while lowering passband gain to R_L/(R + R_L), whereas series source resistance R_s lowers the pole frequency to 1/(2π(R + R_s)C). Convert prefixes (kΩ/MΩ, µF/nF/pF) to SI Ω and F before scaling Hz/kHz."
+      ],
+      "commonMisconceptions": [
+        "Assuming R and C imply low-pass topology without a schematic, omitting 2π (confusing ω_c with f_c), equating complex Z_C = R instead of magnitude |X_C| = R at f_c, confusing −45° (low-pass) vs. +45° (high-pass) phase at f_c, treating far-from-cutoff asymptotes as exact near f_c, or predicting that resistive output loading lowers rather than raises the low-pass pole frequency."
+      ],
+      "relatedConceptIds": [
+        "net_rc_transients",
+        "math_si_prefixes_units",
+        "net_voltage_divider_loading"
+      ],
+      "executableFormulaIds": [
+        "elec_rc_cutoff_frequency"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol2_ch8_filters",
+          "title": "Lessons In Electric Circuits, Vol. II (AC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 8: Filters",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/AC_8.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        },
+        {
+          "id": "kuphaldt_vol2_ch4_rc",
+          "title": "Lessons In Electric Circuits, Vol. II (AC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 4: Reactance and Impedance — Capacitive",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/AC_4.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.2"
+    },
+    {
+      "id": "dig_logic_gates_boolean",
+      "subject": "digital_electronics",
+      "topic": "Boolean Logic",
+      "title": "Logic Gates and Boolean Algebra",
+      "aliases": [
+        "logic gates",
+        "Boolean algebra",
+        "De Morgan laws",
+        "truth table"
+      ],
+      "keywords": [
+        "logic gate",
+        "boolean algebra",
+        "and gate",
+        "or gate",
+        "not gate",
+        "nand",
+        "nor",
+        "xor",
+        "de morgan",
+        "truth table"
+      ],
+      "explanation": "Boolean algebra models binary logic (0/1) via AND, OR, NOT, NAND, NOR, XOR, and XNOR gates, with De Morgan's theorems enabling algebraic minimization and gate conversion.",
+      "equations": [
+        {
+          "latex": "\\overline{A \\cdot B} = \\bar{A} + \\bar{B}, \\quad \\overline{A + B} = \\bar{A} \\cdot \\bar{B}",
+          "description": "De Morgan's Theorems",
+          "conceptualOnly": true
+        }
+      ],
+      "physicalPrinciples": [
+        "Voltage-band thresholding in CMOS/TTL transistors mapping analog levels to logic states."
+      ],
+      "applicabilityConditions": [
+        "Physical gates require valid supply, V_IL/V_IH/V_OL/V_OH noise margins, and bounded fan-out; Boolean algebra models steady-state logic only."
+      ],
+      "assumptionsAndLimitations": [
+        "Floating CMOS inputs cause indeterminate states and excessive current; timing hazards are not captured by static truth tables."
+      ],
+      "relatedConceptIds": [
+        "dig_combinational_circuits",
+        "dig_sequential_flip_flops"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch3_7",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 3: Logic Gates",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_3.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-12-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "dig_combinational_circuits",
+      "subject": "digital_electronics",
+      "topic": "Combinational Logic",
+      "title": "Combinational Logic Circuits",
+      "aliases": [
+        "combinational circuits",
+        "combinational logic"
+      ],
+      "keywords": [
+        "combinational",
+        "multiplexer",
+        "decoder",
+        "adder",
+        "propagation delay",
+        "hazard",
+        "glitch",
+        "memoryless"
+      ],
+      "explanation": "Combinational digital circuits (adders, multiplexers, decoders, encoders) produce outputs determined solely by present inputs after gate propagation delay, without state memory or feedback.",
+      "physicalPrinciples": [
+        "Feedforward Boolean gate networks switching output nodes in response to input transitions."
+      ],
+      "applicabilityConditions": [
+        "No feedback storage loops; outputs settle after worst-case critical-path propagation delay t_pd."
+      ],
+      "assumptionsAndLimitations": [
+        "Unequal path delays can cause transient glitches (static/dynamic hazards) during input transitions despite a valid static truth table."
+      ],
+      "relatedConceptIds": [
+        "dig_logic_gates_boolean",
+        "dig_sequential_flip_flops"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch9",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 9: Combinational Logic Functions",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_9.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "dig_sequential_flip_flops",
+      "subject": "digital_electronics",
+      "topic": "Sequential Logic",
+      "title": "Sequential Circuits and Flip-Flops",
+      "aliases": [
+        "sequential circuits",
+        "flip-flops",
+        "D flip-flop",
+        "JK flip-flop",
+        "SR latch"
+      ],
+      "keywords": [
+        "sequential",
+        "flip-flop",
+        "flip flop",
+        "latch",
+        "clock",
+        "setup time",
+        "hold time",
+        "state",
+        "memory"
+      ],
+      "explanation": "Sequential circuits depend on both present inputs and stored state. Latches are level-sensitive while flip-flops (D, JK, SR) are clock-edge-triggered. Active-high NOR SR latches forbid S=1, R=1, whereas active-low NAND S̄R̄ latches forbid S̄=0, R̄=0.",
+      "applicableUnits": [
+        "s",
+        "ns",
+        "ps",
+        "MHz",
+        "GHz"
+      ],
+      "physicalPrinciples": [
+        "Cross-coupled bistable feedback gates retaining binary state while powered."
+      ],
+      "applicabilityConditions": [
+        "Edge-triggered flip-flops require data stability over setup time t_su before and hold time t_h after the active clock edge."
+      ],
+      "assumptionsAndLimitations": [
+        "Setup/hold violations risk metastability; forbidden input states (NOR SR: S=1, R=1; NAND S̄R̄: S̄=0, R̄=0) yield indeterminate/race outputs when released simultaneously."
+      ],
+      "relatedConceptIds": [
+        "dig_logic_gates_boolean",
+        "dig_combinational_circuits"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch10",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 10: Multivibrators (Latches and Flip-Flops)",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_10.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "sig_continuous_discrete_periodic",
+      "subject": "signals_and_systems",
+      "topic": "Signal Classifications",
+      "title": "Continuous-Time, Discrete-Time, and Periodic Signals",
+      "aliases": [
+        "continuous and discrete signals",
+        "periodic and aperiodic signals",
+        "fundamental period"
+      ],
+      "keywords": [
+        "continuous time",
+        "discrete time",
+        "periodic signal",
+        "aperiodic",
+        "fundamental period",
+        "sampling"
+      ],
+      "explanation": "Continuous-time signals x(t) span real t, whereas discrete-time signals x[n] are indexed by integers n. Fundamental period T_0 (CT) or N_0 (DT) is the smallest positive period satisfying x(t + T_0) = x(t) or x[n + N_0] = x[n].",
+      "equations": [
+        {
+          "latex": "x(t + T_0) = x(t), \\quad x[n + N_0] = x[n]",
+          "description": "Periodicity (T0 > 0 real; N0 > 0 integer)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "s",
+        "Hz",
+        "rad/s",
+        "samples"
+      ],
+      "physicalPrinciples": [
+        "Domain representation of continuous physical waveforms vs. indexed discrete sequences."
+      ],
+      "applicabilityConditions": [
+        "Discrete sinusoid cos(ω_0 n) is periodic ONLY if ω_0/(2π) is rational; irrational frequencies are aperiodic in discrete time."
+      ],
+      "assumptionsAndLimitations": [
+        "Discrete index n is dimensionless; relating n to physical seconds requires sampling period T_s."
+      ],
+      "relatedConceptIds": [
+        "sig_lti_systems",
+        "sig_fourier_laplace_transforms"
+      ],
+      "sources": [
+        {
+          "id": "baraniuk_ss_ch1_8",
+          "title": "Signals and Systems",
+          "authorOrOrg": "Richard Baraniuk et al. (OpenStax CNX / Engineering LibreTexts)",
+          "locator": "Ch. 1 (Sec. 1.1: Signal Classifications) and Ch. 8 (Sec. 8.1)",
+          "url": "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Signal_Processing_and_Modeling/Signals_and_Systems_(Baraniuk_et_al.)",
+          "license": "CC BY 3.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "sig_lti_systems",
+      "subject": "signals_and_systems",
+      "topic": "System Properties",
+      "title": "Linear Time-Invariant (LTI) Systems",
+      "aliases": [
+        "LTI system",
+        "LTI systems",
+        "LTI",
+        "linearity and time invariance"
+      ],
+      "keywords": [
+        "lti",
+        "linear time invariant",
+        "linearity",
+        "time invariance",
+        "impulse response",
+        "causality",
+        "bibo stability"
+      ],
+      "explanation": "An LTI system satisfies both linearity (additivity and homogeneity) and time-invariance (time shifts in input produce equal shifts in output), and is fully characterized in the time domain by its impulse response h(t) or h[n].",
+      "physicalPrinciples": [
+        "Superposition of responses and shift-invariant dynamics."
+      ],
+      "applicabilityConditions": [
+        "Both linearity and time-invariance hold under zero initial stored energy; causality means y(t) depends only on inputs for τ <= t (equivalently h(t) = 0 for t < 0), and BIBO stability requires absolutely integrable/summable h."
+      ],
+      "assumptionsAndLimitations": [
+        "Diodes, transistor saturation, time-varying switches, and unmodeled initial capacitor/inductor energy violate zero-state LTI assumptions."
+      ],
+      "relatedConceptIds": [
+        "sig_convolution",
+        "sig_fourier_laplace_transforms",
+        "net_superposition"
+      ],
+      "sources": [
+        {
+          "id": "baraniuk_ss_ch2_4",
+          "title": "Signals and Systems",
+          "authorOrOrg": "Richard Baraniuk et al. (OpenStax CNX / Engineering LibreTexts)",
+          "locator": "Ch. 2 (Sec. 2.2: Linear Time-Invariant Systems) and Ch. 3–4",
+          "url": "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Signal_Processing_and_Modeling/Signals_and_Systems_(Baraniuk_et_al.)/02%3A_Introduction_to_Systems/2.02%3A_Linear_Time_Invariant_Systems",
+          "license": "CC BY 3.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "sig_convolution",
+      "subject": "signals_and_systems",
+      "topic": "Time-Domain Analysis",
+      "title": "Convolution Integral and Convolution Sum",
+      "aliases": [
+        "convolution",
+        "LTI convolution"
+      ],
+      "keywords": [
+        "convolution",
+        "convolution integral",
+        "convolution sum",
+        "impulse response",
+        "lti",
+        "commutativity"
+      ],
+      "explanation": "For an initially relaxed LTI system with impulse response h, zero-state output y for input x is y(t) = (x * h)(t) (continuous) or y[n] = (x * h)[n] (discrete).",
+      "equations": [
+        {
+          "latex": "y(t) = \\int_{-\\infty}^{\\infty} x(\\tau)\\, h(t - \\tau)\\, d\\tau",
+          "description": "Continuous convolution",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "y[n] = \\sum_{k=-\\infty}^{\\infty} x[k]\\, h[n - k]",
+          "description": "Discrete convolution",
+          "conceptualOnly": true
+        }
+      ],
+      "physicalPrinciples": [
+        "Decomposing inputs into weighted shifted impulses and summing impulse responses via LTI superposition."
+      ],
+      "applicabilityConditions": [
+        "LTI system initially at rest (zero-state) with convergent integral/sum."
+      ],
+      "assumptionsAndLimitations": [
+        "Excludes zero-input response from non-zero initial capacitor/inductor energy unless added separately."
+      ],
+      "relatedConceptIds": [
+        "sig_lti_systems",
+        "sig_fourier_laplace_transforms"
+      ],
+      "sources": [
+        {
+          "id": "baraniuk_ss_3_3_4_3",
+          "title": "Signals and Systems",
+          "authorOrOrg": "Richard Baraniuk et al. (OpenStax CNX / Engineering LibreTexts)",
+          "locator": "Sec. 3.3 (Continuous Time Convolution) and Sec. 4.3 (Discrete Time Convolution)",
+          "url": "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Signal_Processing_and_Modeling/Signals_and_Systems_(Baraniuk_et_al.)",
+          "license": "CC BY 3.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "sig_fourier_laplace_transforms",
+      "subject": "signals_and_systems",
+      "topic": "Transform Analysis",
+      "title": "Fourier and Laplace Transforms",
+      "aliases": [
+        "Fourier transform",
+        "Laplace transform",
+        "CTFT",
+        "Region of Convergence",
+        "s-plane"
+      ],
+      "keywords": [
+        "fourier transform",
+        "laplace transform",
+        "ctft",
+        "region of convergence",
+        "bilateral laplace",
+        "s-plane",
+        "poles",
+        "zeros",
+        "frequency response"
+      ],
+      "explanation": "The CTFT decomposes aperiodic signals onto jω sinusoids (mapping convolution to multiplication), while the Laplace transform generalizes to s = σ + jω with an explicit Region of Convergence (ROC) for unstable signals and transient analysis.",
+      "equations": [
+        {
+          "latex": "X(j\\omega) = \\int_{-\\infty}^{\\infty} x(t) e^{-j\\omega t}\\, dt",
+          "description": "CTFT",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "X(s) = \\int_{-\\infty}^{\\infty} x(t) e^{-s t}\\, dt \\quad (s \\in \\text{ROC})",
+          "description": "Bilateral Laplace",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Hz",
+        "rad/s",
+        "s"
+      ],
+      "physicalPrinciples": [
+        "Eigenfunction response of LTI differential systems to complex exponentials e^{st}."
+      ],
+      "applicabilityConditions": [
+        "CTFT equals X(s)|_{s=jω} only when the jω-axis lies inside the ROC; bilateral Laplace requires ROC to distinguish causal vs. anticausal signals."
+      ],
+      "assumptionsAndLimitations": [
+        "Unilateral Laplace (0- to ∞) handles causal initial conditions directly; bilateral Laplace does not."
+      ],
+      "relatedConceptIds": [
+        "sig_lti_systems",
+        "sig_convolution",
+        "math_complex_phasors"
+      ],
+      "sources": [
+        {
+          "id": "baraniuk_ss_ch8_11",
+          "title": "Signals and Systems",
+          "authorOrOrg": "Richard Baraniuk et al. (OpenStax CNX / Engineering LibreTexts)",
+          "locator": "Ch. 8 (CTFT) and Ch. 11 (Sec. 11.1, 11.6: Laplace Transform & ROC)",
+          "url": "https://eng.libretexts.org/Bookshelves/Electrical_Engineering/Signal_Processing_and_Modeling/Signals_and_Systems_(Baraniuk_et_al.)",
+          "license": "CC BY 3.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "math_complex_phasors",
+      "subject": "engineering_mathematics",
+      "topic": "AC Phasor Mathematics",
+      "title": "Complex Numbers and AC Phasors",
+      "aliases": [
+        "complex numbers",
+        "phasors",
+        "phasor diagram",
+        "complex impedance"
+      ],
+      "keywords": [
+        "complex number",
+        "phasor",
+        "euler",
+        "polar",
+        "rectangular",
+        "rms phasor",
+        "peak phasor",
+        "impedance",
+        "reactance"
+      ],
+      "explanation": "Complex numbers z = a + jb = |z|∠θ (j² = -1) represent magnitude and phase. An AC phasor maps a single-frequency steady-state sinusoid into a complex vector (peak or RMS), reducing linear AC differential equations to complex algebra.",
+      "equations": [
+        {
+          "latex": "e^{j\\theta} = \\cos\\theta + j\\sin\\theta",
+          "description": "Euler's identity",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "V_{\\text{rms}} = \\frac{V_{\\text{peak}}}{\\sqrt{2}} \\quad (\\text{pure sinusoid})",
+          "description": "Sinusoid RMS-peak",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V",
+        "A",
+        "Ω",
+        "rad",
+        "deg",
+        "rad/s",
+        "Hz"
+      ],
+      "physicalPrinciples": [
+        "Steady-state sinusoidal response of linear differential equations."
+      ],
+      "applicabilityConditions": [
+        "Phasor superposition holds ONLY for linear circuits in steady state at a SINGLE frequency ω; keep peak vs. RMS phasor convention explicit."
+      ],
+      "assumptionsAndLimitations": [
+        "Does not represent transients, switching, or multi-frequency harmonics in one phasor sum; V_rms = V_peak/sqrt(2) holds only for zero-offset pure sinusoids."
+      ],
+      "relatedConceptIds": [
+        "net_rlc_resonance",
+        "sig_fourier_laplace_transforms"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol2_ch2_complex",
+          "title": "Lessons In Electric Circuits, Vol. II (AC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 2: Complex Numbers",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/AC_2.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        },
+        {
+          "id": "kuphaldt_vol2_ch5_rlc_z",
+          "title": "Lessons In Electric Circuits, Vol. II (AC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 5: Reactance and Impedance — R, L, and C",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/AC_5.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "math_si_prefixes_units",
+      "subject": "engineering_mathematics",
+      "topic": "Units and Metrology",
+      "title": "Scientific Notation and Case-Sensitive SI Prefixes",
+      "aliases": [
+        "SI prefixes",
+        "scientific notation",
+        "metric prefixes",
+        "unit scaling"
+      ],
+      "keywords": [
+        "si prefix",
+        "si prefixes",
+        "scientific notation",
+        "milli",
+        "mega",
+        "micro",
+        "kilo",
+        "nano",
+        "pico",
+        "case sensitive"
+      ],
+      "symbols": [
+        {
+          "symbol": "mΩ",
+          "meaning": "Milliohm (10^-3 ohm)",
+          "unit": "Ω",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "MΩ",
+          "meaning": "Megaohm (10^6 ohm)",
+          "unit": "Ω",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "µF",
+          "meaning": "Microfarad (10^-6 farad)",
+          "unit": "F",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "SI prefixes scale units by exact powers of 10 and are strictly case-sensitive: lowercase 'm' is milli (10^-3) while uppercase 'M' is mega (10^6), a 10^9 ratio (mΩ vs. MΩ).",
+      "applicableUnits": [
+        "V",
+        "A",
+        "Ω",
+        "F",
+        "H",
+        "Hz",
+        "W",
+        "s"
+      ],
+      "physicalPrinciples": [
+        "Standardized International System of Units (SI) dimensional consistency."
+      ],
+      "applicabilityConditions": [
+        "Preserve prefix case strictly; keep peak, peak-to-peak, RMS, and dB/dBm representations distinct."
+      ],
+      "assumptionsAndLimitations": [
+        "Unitless numbers in engineering problems remain ambiguous when unit prefix/scale is omitted."
+      ],
+      "relatedConceptIds": [
+        "ana_rc_cutoff_frequency",
+        "net_ohms_law"
+      ],
+      "sources": [
+        {
+          "id": "nist_sp330_si_prefixes",
+          "title": "NIST Metric (SI) Prefixes and NIST SP 330",
+          "authorOrOrg": "National Institute of Standards and Technology (NIST)",
+          "locator": "PML/OWM Metric (SI) Prefixes",
+          "url": "https://www.nist.gov/pml/owm/metric-si-prefixes",
+          "license": "Public Domain (17 U.S.C. § 105)",
+          "licenseCategory": "public_domain_government",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        },
+        {
+          "id": "qudt_3_5_4_schema",
+          "title": "QUDT Quantities, Units, Dimensions and Types",
+          "authorOrOrg": "QUDT.org",
+          "locator": "QUDT Ontology v3.5.4 (qudt-public-repo, CC BY 4.0)",
+          "url": "https://github.com/QUDT/qudt-public-repo",
+          "license": "CC BY 4.0",
+          "licenseCategory": "dataset_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "prac_multimeter_loading",
+      "subject": "practical_electronics",
+      "topic": "Electrical Measurement",
+      "title": "Multimeter Measurement Principles and Instrument Loading",
+      "aliases": [
+        "multimeter",
+        "voltmeter loading",
+        "ammeter burden",
+        "measurement errors"
+      ],
+      "keywords": [
+        "multimeter",
+        "voltmeter",
+        "ammeter",
+        "ohmmeter",
+        "loading effect",
+        "burden voltage",
+        "measurement error",
+        "input impedance"
+      ],
+      "explanation": "Voltmeters connect in parallel (high impedance, ~10 MΩ typical DMM) and ammeters in series (low impedance). High-impedance nodes experience voltmeter loading error, while ammeter shunt resistance introduces burden voltage error.",
+      "physicalPrinciples": [
+        "Parallel/series loading determined by source Thévenin impedance vs. meter internal impedance."
+      ],
+      "applicabilityConditions": [
+        "Voltmeter accuracy requires R_meter >> R_th; ohmmeters must ONLY probe completely de-energized, isolated components (capacitors discharged)."
+      ],
+      "assumptionsAndLimitations": [
+        "In-circuit ohmmeter checks suffer parallel-path error and risk meter damage if energized; averaging AC meters assume pure sinusoids (use True-RMS otherwise)."
+      ],
+      "relatedConceptIds": [
+        "net_voltage_divider_loading",
+        "prac_electrical_safety"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch8",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 8: DC Metering Circuits",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/DC/DC_8.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "prac_electrical_safety",
+      "subject": "practical_electronics",
+      "topic": "Laboratory Safety",
+      "title": "Basic Electrical Safety and Hazard Prevention",
+      "aliases": [
+        "electrical safety",
+        "shock hazard",
+        "thermal hazard"
+      ],
+      "keywords": [
+        "electrical safety",
+        "shock hazard",
+        "thermal hazard",
+        "mains",
+        "high voltage",
+        "fuse",
+        "grounding",
+        "capacitor discharge"
+      ],
+      "explanation": "Electrical hazards include shock current through the body and thermal/arc-flash energy from faults or overloaded conductors; no single universal safe-voltage threshold exists because risk depends on current path, wet/compromised skin resistance, and available fault energy. Treat mains, high-voltage circuits, and stored capacitive/inductive energy conservatively using suitably rated equipment and qualified supervision.",
+      "physicalPrinciples": [
+        "Joule heating (P = I²R) and physiological current-path vulnerability across tissue impedance."
+      ],
+      "applicabilityConditions": [
+        "De-energize, verify zero potential, discharge capacitors safely, use appropriately CAT-rated meters/PPE, and work under qualified supervision and lab safety protocols for mains or hazardous energy."
+      ],
+      "assumptionsAndLimitations": [
+        "Even low-voltage high-capacity supplies/batteries can drive severe thermal/arc short-circuit faults; never leave meter leads in current jacks when measuring voltage."
+      ],
+      "relatedConceptIds": [
+        "prac_multimeter_loading",
+        "net_ohms_law"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol1_ch3",
+          "title": "Lessons In Electric Circuits, Vol. I (DC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Rev. 2021-11-06, Ch. 3: Electrical Safety",
+          "url": "https://ibiblio.org/kuphaldt/electricCircuits/DC/DC_3.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "verifiedDate": "2026-11-25",
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.1"
+    },
+    {
+      "id": "prac_oscilloscope_fundamentals",
+      "subject": "practical_electronics",
+      "topic": "Test Instrumentation",
+      "title": "Oscilloscope Timebase, Triggering, and Probe Grounding",
+      "aliases": [
+        "oscilloscope fundamentals",
+        "10x probe compensation"
+      ],
+      "keywords": [
+        "oscilloscope",
+        "triggering",
+        "timebase",
+        "10x probe",
+        "probe compensation",
+        "ground clip"
+      ],
+      "explanation": "Pending source verification: covers oscilloscope vertical scaling, edge triggering, 10x passive probe capacitive compensation, and mains-referenced ground-clip short hazards on benchtop scopes.",
+      "applicabilityConditions": [
+        "Pending external source verification before runtime activation."
+      ],
+      "assumptionsAndLimitations": [
+        "Benchtop oscilloscope BNC shields are typically tied to earth ground; differential probing is required for non-ground-referenced measurements."
+      ],
+      "relatedConceptIds": [
+        "prac_electrical_safety",
+        "prac_multimeter_loading"
+      ],
+      "sources": [],
+      "reviewStatus": "pending_review",
+      "contentVersion": "1.0.0"
+    },
+    {
+      "id": "prac_component_ratings_derating",
+      "subject": "practical_electronics",
+      "topic": "Component Reliability",
+      "title": "Component Power, Voltage, and Thermal Derating",
+      "aliases": [
+        "component ratings",
+        "power derating"
+      ],
+      "keywords": [
+        "component ratings",
+        "power rating",
+        "voltage rating",
+        "thermal derating",
+        "resistor wattage"
+      ],
+      "explanation": "Pending source verification: covers resistor power dissipation margins, capacitor DC voltage derating, and ambient-temperature derating curves.",
+      "applicabilityConditions": [
+        "Pending external source verification before runtime activation."
+      ],
+      "assumptionsAndLimitations": [
+        "Derating profiles depend on specific manufacturer datasheets and package thermal resistance."
+      ],
+      "relatedConceptIds": [
+        "net_ohms_law",
+        "prac_electrical_safety"
+      ],
+      "sources": [],
+      "reviewStatus": "pending_review",
+      "contentVersion": "1.0.0"
+    },
+    {
+      "id": "em_vector_calculus_coordinates",
+      "subject": "electromagnetics",
+      "topic": "Vector Analysis",
+      "title": "Vector Calculus Operators and Orthogonal Coordinate Systems",
+      "aliases": [
+        "vector calculus",
+        "divergence theorem",
+        "stokes theorem",
+        "gradient divergence curl",
+        "cylindrical spherical coordinates"
+      ],
+      "keywords": [
+        "gradient",
+        "divergence",
+        "curl",
+        "laplacian",
+        "stokes",
+        "gauss divergence",
+        "cylindrical",
+        "spherical",
+        "coordinate system",
+        "vector field"
+      ],
+      "symbols": [
+        {
+          "symbol": "∇",
+          "meaning": "Del differential operator",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "ρ",
+          "meaning": "Cylindrical radial coordinate",
+          "unit": "m",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "θ",
+          "meaning": "Spherical polar angle",
+          "unit": "rad",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "Electromagnetic fields use gradient (rate/direction of steepest scalar change), divergence (net outward flux per unit volume), and curl (circulation per unit area). The Divergence Theorem converts closed-surface flux to a volume integral of divergence, while Stokes' Theorem converts closed-loop circulation to a surface integral of curl. Choosing Cartesian, cylindrical (ρ, φ, z), or spherical (r, θ, φ) coordinates matches problem symmetry, but operator formulas include metric scale factors that differ from Cartesian partial derivatives.",
+      "equations": [
+        {
+          "latex": "\\oiint_S \\mathbf{A}\\cdot d\\mathbf{S} = \\iiint_V (\\nabla\\cdot\\mathbf{A})\\,dV",
+          "description": "Divergence (Gauss) theorem",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "\\oint_C \\mathbf{A}\\cdot d\\mathbf{l} = \\iint_S (\\nabla\\times\\mathbf{A})\\cdot d\\mathbf{S}",
+          "description": "Stokes' curl theorem",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "m",
+        "rad",
+        "m²",
+        "m³"
+      ],
+      "physicalPrinciples": [
+        "Continuum conservation and circulation laws relating local differential operators to macroscopic surface/loop integrals."
+      ],
+      "applicabilityConditions": [
+        "Continuously differentiable vector fields over simply connected/piecewise-smooth oriented domains; consistent right-hand rule orientation between loop C and surface S."
+      ],
+      "assumptionsAndLimitations": [
+        "Cartesian component-wise Laplacian and curl formulas do not carry over directly to cylindrical or spherical unit vectors because unit vectors vary with position."
+      ],
+      "commonMisconceptions": [
+        "Applying the Cartesian formula for divergence or curl to cylindrical/spherical components drops metric factors (such as 1/ρ or 1/(r² sin θ)).",
+        "Zero divergence alone does not imply zero field, and zero curl holds on conservative fields only when the domain is simply connected."
+      ],
+      "relatedConceptIds": [
+        "em_electrostatics_magnetostatics",
+        "em_maxwells_equations_boundaries"
+      ],
+      "sources": [
+        {
+          "id": "ellingson_v1_ch4",
+          "title": "Electromagnetics, Vol. 1",
+          "authorOrOrg": "Steven W. Ellingson (VT Publishing)",
+          "locator": "Ch. 4: Vector Analysis",
+          "url": "https://doi.org/10.21061/electromagnetics-vol-1",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0"
+    },
+    {
+      "id": "em_electrostatics_magnetostatics",
+      "subject": "electromagnetics",
+      "topic": "Static Fields",
+      "title": "Electrostatics and Magnetostatics Fundamentals",
+      "aliases": [
+        "electrostatics",
+        "magnetostatics",
+        "gauss law",
+        "ampere law",
+        "biot savart",
+        "poisson laplace"
+      ],
+      "keywords": [
+        "coulomb",
+        "gauss law",
+        "electric field",
+        "electric potential",
+        "poisson",
+        "laplace",
+        "biot savart",
+        "ampere",
+        "magnetic flux",
+        "electrostatic",
+        "magnetostatic"
+      ],
+      "symbols": [
+        {
+          "symbol": "E",
+          "meaning": "Electric field intensity",
+          "unit": "V/m",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "D",
+          "meaning": "Electric flux density",
+          "unit": "C/m²",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "H",
+          "meaning": "Magnetic field intensity",
+          "unit": "A/m",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "B",
+          "meaning": "Magnetic flux density",
+          "unit": "T",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "In static regimes (all time derivatives zero), electric and magnetic fields decouple. Electrostatics satisfies Gauss's law (∇·D = ρ_v) and conservative field condition (∇×E = 0, so E = −∇V), yielding Poisson's and Laplace's equations for scalar potential V. Magnetostatics satisfies absence of magnetic monopoles (∇·B = 0) and Ampère's static law (∇×H = J), with Biot-Savart integrating steady current elements to yield B.",
+      "equations": [
+        {
+          "latex": "\\nabla\\cdot\\mathbf{D} = \\rho_v, \\quad \\mathbf{E} = -\\nabla V, \\quad \\nabla^2 V = -\\frac{\\rho_v}{\\varepsilon}",
+          "description": "Electrostatic Gauss and Poisson laws (linear isotropic homogeneous medium)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "\\nabla\\times\\mathbf{H} = \\mathbf{J}, \\quad \\mathbf{B} = \\frac{\\mu_0}{4\\pi}\\int \\frac{I\\,d\\mathbf{l}\\times\\hat{\\mathbf{r}}}{r^2}",
+          "description": "Static Ampère and Biot-Savart laws (free space)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V/m",
+        "C/m²",
+        "C/m³",
+        "A/m",
+        "T",
+        "Wb",
+        "F/m",
+        "H/m"
+      ],
+      "physicalPrinciples": [
+        "Decoupled static charge and steady-current field equations under ∂/∂t = 0."
+      ],
+      "applicabilityConditions": [
+        "Stationary charges or steady DC currents; constitutive relations D = εE and B = μH apply to linear, isotropic media (homogeneous for simplified Poisson form)."
+      ],
+      "assumptionsAndLimitations": [
+        "Static equations fail when fields vary fast enough for Faraday induction or displacement current ∂D/∂t to become non-negligible; nonlinear/ferromagnetic media require B-H curves rather than constant μ."
+      ],
+      "commonMisconceptions": [
+        "Gauss's and Ampère's integral laws always hold, but pulling |E| or |H| outside the integral requires high geometric symmetry."
+      ],
+      "relatedConceptIds": [
+        "em_vector_calculus_coordinates",
+        "em_maxwells_equations_boundaries"
+      ],
+      "sources": [
+        {
+          "id": "ellingson_v1_ch5",
+          "title": "Electromagnetics, Vol. 1",
+          "authorOrOrg": "Steven W. Ellingson (VT Publishing)",
+          "locator": "Ch. 5: Electrostatics",
+          "url": "https://doi.org/10.21061/electromagnetics-vol-1",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        },
+        {
+          "id": "ellingson_v1_ch7",
+          "title": "Electromagnetics, Vol. 1",
+          "authorOrOrg": "Steven W. Ellingson (VT Publishing)",
+          "locator": "Ch. 7: Magnetostatics",
+          "url": "https://doi.org/10.21061/electromagnetics-vol-1",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0"
+    },
+    {
+      "id": "em_maxwells_equations_boundaries",
+      "subject": "electromagnetics",
+      "topic": "Dynamic Fields",
+      "title": "Maxwell's Equations and Electromagnetic Boundary Conditions",
+      "aliases": [
+        "maxwell equations",
+        "maxwell-faraday",
+        "displacement current",
+        "em boundary conditions"
+      ],
+      "keywords": [
+        "maxwell",
+        "faraday",
+        "ampere-maxwell",
+        "displacement current",
+        "boundary condition",
+        "tangential",
+        "normal",
+        "surface charge",
+        "surface current"
+      ],
+      "symbols": [
+        {
+          "symbol": "ρ_s",
+          "meaning": "Surface charge density",
+          "unit": "C/m²",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "J_s",
+          "meaning": "Surface current density",
+          "unit": "A/m",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "Time-varying electric and magnetic fields couple via Faraday's law (changing B induces rotational E) and the Ampère-Maxwell law (both conduction current J and displacement current ∂D/∂t produce curl of H). Across an interface separating media 1 and 2 (normal n̂ pointing from 2 into 1), integral forms enforce continuity of tangential E and normal B, while jumps in normal D and tangential H equal free surface charge ρ_s and free surface current J_s, respectively.",
+      "equations": [
+        {
+          "latex": "\\nabla\\times\\mathbf{E} = -\\frac{\\partial\\mathbf{B}}{\\partial t}, \\quad \\nabla\\times\\mathbf{H} = \\mathbf{J} + \\frac{\\partial\\mathbf{D}}{\\partial t}",
+          "description": "Maxwell curl equations (differential form)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "E_{t1}=E_{t2}, \\; B_{n1}=B_{n2}, \\; D_{n1}-D_{n2}=\\rho_s, \\; \\hat{\\mathbf{n}}\\times(\\mathbf{H}_1-\\mathbf{H}_2)=\\mathbf{J}_s",
+          "description": "Interface boundary conditions (n̂ from medium 2 to 1)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "V/m",
+        "A/m",
+        "T",
+        "C/m²",
+        "A/m²",
+        "s"
+      ],
+      "physicalPrinciples": [
+        "Coupled macroscopic electrodynamics with charge conservation ∇·J = −∂ρ_v/∂t."
+      ],
+      "applicabilityConditions": [
+        "Macroscopic continuum media described by constitutive parameters ε, μ, σ (including dispersion or anisotropy when specified)."
+      ],
+      "assumptionsAndLimitations": [
+        "At a perfect electric conductor (PEC) boundary, tangential E = 0 and normal B = 0 inside/at the surface, supporting nonzero ρ_s and J_s; real good conductors approximate this only well above skin-depth thickness."
+      ],
+      "commonMisconceptions": [
+        "Tangential H is NOT continuous when a free surface current J_s exists (such as on a PEC wall).",
+        "Displacement current ∂D/∂t is not moving charge in vacuum; it represents a time-varying electric flux that sustains continuity with conduction current in capacitors."
+      ],
+      "relatedConceptIds": [
+        "em_electrostatics_magnetostatics",
+        "em_wave_propagation_polarization",
+        "em_waveguides_cutoff"
+      ],
+      "sources": [
+        {
+          "id": "ellingson_v1_ch8",
+          "title": "Electromagnetics, Vol. 1",
+          "authorOrOrg": "Steven W. Ellingson (VT Publishing)",
+          "locator": "Ch. 8: Time-Varying Fields",
+          "url": "https://doi.org/10.21061/electromagnetics-vol-1",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0"
+    },
+    {
+      "id": "em_wave_propagation_polarization",
+      "subject": "electromagnetics",
+      "topic": "Plane Waves",
+      "title": "Electromagnetic Wave Propagation, Skin Depth, and Polarization",
+      "aliases": [
+        "plane wave",
+        "wave polarization",
+        "intrinsic impedance",
+        "skin depth",
+        "poynting vector"
+      ],
+      "keywords": [
+        "plane wave",
+        "helmholtz",
+        "propagation constant",
+        "attenuation",
+        "phase constant",
+        "intrinsic impedance",
+        "skin depth",
+        "polarization",
+        "circular polarization",
+        "linear polarization",
+        "poynting"
+      ],
+      "symbols": [
+        {
+          "symbol": "η",
+          "meaning": "Intrinsic wave impedance",
+          "unit": "Ω",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "γ",
+          "meaning": "Complex propagation constant (α + jβ)",
+          "unit": "m⁻¹",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "δ",
+          "meaning": "Skin depth",
+          "unit": "m",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "In a source-free linear, isotropic, homogeneous medium, Maxwell's equations yield the Helmholtz wave equation with complex propagation constant γ = α + jβ = √(jωμ(σ + jωε)). For uniform plane waves, E, H, and propagation direction k form an orthogonal triad with |E|/|H| = |η| (free-space η_0 ≈ 376.7 Ω) and time-averaged power density S_avg = ½ Re{E × H*}. Polarization describes the locus of the E-field tip over a cycle (linear, circular, or elliptical). In good conductors (σ >> ωε), waves attenuate exponentially over skin depth δ = 1/√(π f μ σ).",
+      "equations": [
+        {
+          "latex": "\\gamma = \\alpha + j\\beta = \\sqrt{j\\omega\\mu(\\sigma + j\\omega\\varepsilon)}, \\quad \\eta = \\sqrt{\\frac{j\\omega\\mu}{\\sigma + j\\omega\\varepsilon}}",
+          "description": "General lossy-medium propagation constant and intrinsic impedance",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "\\delta = \\frac{1}{\\sqrt{\\pi f \\mu \\sigma}}",
+          "description": "Good-conductor skin depth (σ >> ωε)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Ω",
+        "m/s",
+        "m",
+        "Np/m",
+        "rad/m",
+        "W/m²",
+        "Hz"
+      ],
+      "physicalPrinciples": [
+        "Transverse electromagnetic (TEM) wave propagation and electromagnetic power flow (Poynting theorem)."
+      ],
+      "assumptionsAndLimitations": [
+        "Good-conductor δ formula requires σ >> ωε and uniform isotropic material; lossless relations (α = 0, η = √(μ/ε), v_p = 1/√(με)) require σ = 0 and lossless dielectrics."
+      ],
+      "commonMisconceptions": [
+        "Circular polarization requires equal orthogonal field amplitudes AND a ±90° phase difference; equal amplitudes with 0° or 180° phase give linear polarization.",
+        "Wave velocity v_p = ω/β in a dispersive medium or waveguide differs from energy/group velocity v_g = dω/dβ."
+      ],
+      "relatedConceptIds": [
+        "em_maxwells_equations_boundaries",
+        "em_transmission_lines_vswr",
+        "em_waveguides_cutoff"
+      ],
+      "sources": [
+        {
+          "id": "ellingson_v1_ch9",
+          "title": "Electromagnetics, Vol. 1",
+          "authorOrOrg": "Steven W. Ellingson (VT Publishing)",
+          "locator": "Ch. 9: Plane Waves in Lossless Media (incl. Sec. 9.6: Wave Polarization)",
+          "url": "https://doi.org/10.21061/electromagnetics-vol-1",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Source-free, linear, isotropic, homogeneous medium under time-harmonic sinusoidal steady state (e^{jωt} convention)."
+      ]
+    },
+    {
+      "id": "em_transmission_lines_vswr",
+      "subject": "electromagnetics",
+      "topic": "Transmission Lines",
+      "title": "Transmission Lines, Reflection Coefficient, VSWR, and Matching",
+      "aliases": [
+        "transmission line",
+        "characteristic impedance",
+        "vswr",
+        "reflection coefficient",
+        "return loss",
+        "quarter wave transformer"
+      ],
+      "keywords": [
+        "transmission line",
+        "telegrapher",
+        "characteristic impedance",
+        "z0",
+        "reflection coefficient",
+        "gamma",
+        "vswr",
+        "standing wave",
+        "return loss",
+        "impedance matching",
+        "quarter wave",
+        "smith chart"
+      ],
+      "symbols": [
+        {
+          "symbol": "Z_0",
+          "meaning": "Characteristic impedance",
+          "unit": "Ω",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "Γ_L",
+          "meaning": "Load voltage reflection coefficient",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "VSWR",
+          "meaning": "Voltage standing wave ratio (dimensionless >= 1)",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "When physical interconnect length approaches a significant fraction of signal wavelength (typically ≥ λ/10 for RF or fast digital edges), lumped wire assumptions fail and distributed RLCG transmission-line modeling is required. Forward and backward traveling waves propagate with characteristic impedance Z_0; any load mismatch Z_L ≠ Z_0 produces reflection Γ_L = (Z_L − Z_0)/(Z_L + Z_0), standing waves quantified by VSWR = (1 + |Γ_L|)/(1 − |Γ_L|), and return loss RL = −20 log₁₀|Γ_L| dB. A lossless quarter-wavelength (λ/4) section with Z_qw = √(Z_0 Z_L) matches a real load Z_L to Z_0 at its design frequency.",
+      "equations": [
+        {
+          "latex": "Z_0 = \\sqrt{\\frac{R' + j\\omega L'}{G' + j\\omega C'}}, \\quad \\Gamma_L = \\frac{Z_L - Z_0}{Z_L + Z_0}",
+          "description": "Characteristic impedance and load reflection coefficient",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "\\text{VSWR} = \\frac{1 + |\\Gamma_L|}{1 - |\\Gamma_L|}, \\quad Z_{\\text{qw}} = \\sqrt{Z_0 Z_L}",
+          "description": "Standing wave ratio and quarter-wave transformer (real Z_L, lossless Z_0)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Ω",
+        "dB",
+        "m",
+        "Hz",
+        "H/m",
+        "F/m"
+      ],
+      "physicalPrinciples": [
+        "Distributed telegrapher's equations governing forward/reflected voltage and current waves."
+      ],
+      "assumptionsAndLimitations": [
+        "Real Z_qw = √(Z_0 Z_L) applies to purely resistive Z_L and lossless line at odd multiples of λ/4 (narrowband); lossy lines require complex Z_0 and γ = α + jβ. Return loss sign convention must stay explicit (positive dB loss)."
+      ],
+      "commonMisconceptions": [
+        "Characteristic impedance Z_0 is NOT the DC resistance measured with an ohmmeter across the cable ends.",
+        "Matched impedance (Z_L = Z_0) eliminates reflections (Γ_L = 0, VSWR = 1) even if cable attenuation α > 0 is nonzero."
+      ],
+      "relatedConceptIds": [
+        "em_wave_propagation_polarization",
+        "em_waveguides_cutoff",
+        "math_complex_phasors"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol2_ch14_txline",
+          "title": "Lessons In Electric Circuits, Vol. II (AC)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 14: Transmission Lines",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/AC_14.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        },
+        {
+          "id": "ellingson_v1_ch3_txline",
+          "title": "Electromagnetics, Vol. 1",
+          "authorOrOrg": "Steven W. Ellingson (VT Publishing)",
+          "locator": "Ch. 3: Transmission Lines",
+          "url": "https://doi.org/10.21061/electromagnetics-vol-1",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "TEM or quasi-TEM two-conductor transmission line of uniform cross section whose length is significant compared to signal wavelength (typically ≥ λ/10)."
+      ]
+    },
+    {
+      "id": "em_waveguides_cutoff",
+      "subject": "electromagnetics",
+      "topic": "Guided Waves",
+      "title": "Rectangular Waveguide Modes and Cutoff Frequency",
+      "aliases": [
+        "rectangular waveguide",
+        "waveguide cutoff",
+        "te10 mode",
+        "guide wavelength",
+        "te tm modes"
+      ],
+      "keywords": [
+        "waveguide",
+        "cutoff frequency",
+        "te10",
+        "te mode",
+        "tm mode",
+        "guide wavelength",
+        "evanescent",
+        "dominant mode",
+        "hollow waveguide"
+      ],
+      "symbols": [
+        {
+          "symbol": "f_c",
+          "meaning": "Mode cutoff frequency",
+          "unit": "Hz",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "λ_g",
+          "meaning": "Guide wavelength",
+          "unit": "m",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "Single-conductor hollow metallic waveguides cannot support TEM waves; instead they carry discrete transverse electric (TE_mn, E_z = 0) and transverse magnetic (TM_mn, H_z = 0) modes satisfying conducting wall boundary conditions. For a rectangular waveguide with inner dimensions a > b, mode (m, n) propagates only above cutoff f_{c,mn} (below f_c it is evanescent and attenuates rapidly). TE₁₀ is the dominant mode (lowest f_c = v/(2a)), while TM modes require both m ≥ 1 and n ≥ 1. Above cutoff, guide wavelength λ_g exceeds the unbounded dielectric wavelength λ, and phase velocity exceeds v while group velocity stays below v.",
+      "equations": [
+        {
+          "latex": "f_{c,mn} = \\frac{1}{2\\sqrt{\\mu\\varepsilon}}\\sqrt{\\left(\\frac{m}{a}\\right)^2 + \\left(\\frac{n}{b}\\right)^2}",
+          "description": "Rectangular waveguide mode cutoff frequency (a > b)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "\\lambda_g = \\frac{\\lambda}{\\sqrt{1 - (f_c/f)^2}}, \\quad v_p v_g = \\frac{1}{\\mu\\varepsilon}",
+          "description": "Guide wavelength and phase/group velocity product (f > f_c)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Hz",
+        "GHz",
+        "m",
+        "mm",
+        "m/s"
+      ],
+      "physicalPrinciples": [
+        "Guided Helmholtz eigenmodes bounded by conducting walls."
+      ],
+      "assumptionsAndLimitations": [
+        "Ideal PEC walls and uniform lossless dielectric fill; finite wall conductivity introduces ohmic attenuation (highest near f_c), and single-mode operation requires staying below the second-lowest cutoff frequency (typically TE₂₀ or TE₀₁)."
+      ],
+      "commonMisconceptions": [
+        "A phase velocity v_p > c inside a hollow waveguide does NOT violate relativity because energy and information propagate at group velocity v_g < c.",
+        "TE₁₀ cutoff depends on the broader wall dimension a, not the narrower wall b (assuming a > b)."
+      ],
+      "relatedConceptIds": [
+        "em_maxwells_equations_boundaries",
+        "em_wave_propagation_polarization",
+        "em_transmission_lines_vswr"
+      ],
+      "sources": [
+        {
+          "id": "ellingson_v2_ch6_waveguides",
+          "title": "Electromagnetics, Vol. 2",
+          "authorOrOrg": "Steven W. Ellingson (VT Publishing)",
+          "locator": "Ch. 6: Waveguides",
+          "url": "https://doi.org/10.21061/electromagnetics-vol-2",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Hollow rectangular metallic waveguide with inner walls a > b filled with uniform lossless dielectric operating at frequency f above mode cutoff f_c."
+      ]
+    },
+    {
+      "id": "dig_counters_shift_registers",
+      "subject": "digital_electronics",
+      "topic": "Sequential Building Blocks",
+      "title": "Binary Counters and Shift Registers",
+      "aliases": [
+        "ripple counter",
+        "synchronous counter",
+        "shift register",
+        "mod-n counter",
+        "siso sipo piso pipo"
+      ],
+      "keywords": [
+        "counter",
+        "ripple counter",
+        "asynchronous counter",
+        "synchronous counter",
+        "shift register",
+        "modulo",
+        "decade counter",
+        "siso",
+        "sipo",
+        "piso",
+        "pipo",
+        "ring counter"
+      ],
+      "symbols": [
+        {
+          "symbol": "N",
+          "meaning": "Counter modulus (number of unique states)",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "A modulo-N counter cycles through N states and requires at least ⌈log₂ N⌉ flip-flops. Asynchronous (ripple) counters cascade flip-flop outputs as downstream clocks, causing cumulative propagation delay and transient decoding glitches; synchronous counters share one common clock and compute next-state excitation combinatorially for higher clock rates. Shift registers chain D flip-flops to move bit patterns serially or convert between serial and parallel formats (SISO, SIPO, PISO, PIPO), and also implement ring and Johnson counters.",
+      "equations": [
+        {
+          "latex": "n_{\\text{FF}} = \\lceil \\log_2 N \\rceil, \\quad f_{\\text{out}} = \\frac{f_{\\text{clk}}}{N}",
+          "description": "Minimum flip-flops and frequency division for a mod-N counter",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Hz",
+        "ns",
+        "ps",
+        "bits"
+      ],
+      "physicalPrinciples": [
+        "Clocked storage chaining and state-based frequency division."
+      ],
+      "assumptionsAndLimitations": [
+        "Unused states in non-power-of-two mod-N counters (e.g. BCD mod-10) must be designed to recover to valid states on power-up or noise glitches."
+      ],
+      "commonMisconceptions": [
+        "Cascaded ripple counters cannot be safely decoded by combinational logic at full speed without accounting for intermediate glitch states."
+      ],
+      "relatedConceptIds": [
+        "dig_sequential_flip_flops",
+        "dig_fsm_design_timing"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch11_counters",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 11: Counters",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_11.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        },
+        {
+          "id": "kuphaldt_vol4_ch12_shift",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 12: Shift Registers",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_12.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Clocked digital flip-flop chain operating within setup, hold, and maximum clock-frequency ratings with defined reset/preset state."
+      ]
+    },
+    {
+      "id": "dig_fsm_design_timing",
+      "subject": "digital_electronics",
+      "topic": "Sequential Design & Timing",
+      "title": "Finite-State Machines, Setup/Hold Timing, and Metastability",
+      "aliases": [
+        "finite state machine",
+        "fsm",
+        "moore mealy",
+        "setup hold time",
+        "clock skew",
+        "metastability"
+      ],
+      "keywords": [
+        "fsm",
+        "state machine",
+        "moore",
+        "mealy",
+        "setup time",
+        "hold time",
+        "clock skew",
+        "slack",
+        "metastability",
+        "synchronizer",
+        "state encoding",
+        "one-hot"
+      ],
+      "symbols": [
+        {
+          "symbol": "t_su",
+          "meaning": "Flip-flop setup time before clock edge",
+          "unit": "s",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "t_h",
+          "meaning": "Flip-flop hold time after clock edge",
+          "unit": "s",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "A synchronous Finite-State Machine (FSM) combines state flip-flops, next-state logic, and output logic. Moore outputs depend only on the current state (registered/glitch-free, one-cycle response), while Mealy outputs depend on both current state and inputs (faster response, potentially fewer states, sensitive to input glitches). Reliable timing requires satisfying both setup (maximum path delay sets maximum clock frequency) and hold (minimum path delay independent of clock period). Asynchronous inputs crossing into a clock domain can violate setup/hold windows and trigger metastability, mitigated using multi-stage flip-flop synchronizers.",
+      "equations": [
+        {
+          "latex": "T_{\\text{clk}} \\ge t_{cq,\\max} + t_{\\text{comb},\\max} + t_{su} - t_{\\text{skew}}",
+          "description": "Setup timing constraint (t_skew = t_clk,dest − t_clk,src)",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "t_{cq,\\min} + t_{\\text{comb},\\min} \\ge t_h + t_{\\text{skew}}",
+          "description": "Hold timing constraint (independent of T_clk)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "ns",
+        "ps",
+        "MHz",
+        "GHz"
+      ],
+      "physicalPrinciples": [
+        "Static timing analysis across launch/capture registers and bistable latch resolution."
+      ],
+      "assumptionsAndLimitations": [
+        "Increasing clock period T_clk fixes setup violations only; hold violations depend on minimum delay and clock skew and require adding delay or fixing skew. Synchronizers reduce MTBF failure probability rather than making it strictly zero."
+      ],
+      "commonMisconceptions": [
+        "Slowing down the clock will NOT fix a hold-time violation.",
+        "Multi-bit buses crossing asynchronous clock domains must NOT use independent flip-flop synchronizers alone—use Gray coding, handshake, or async FIFO."
+      ],
+      "relatedConceptIds": [
+        "dig_sequential_flip_flops",
+        "dig_counters_shift_registers",
+        "dig_vhdl_hdl_fundamentals"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch11_fsm",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 11: Counters (State Machine Design Principles)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_11.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Single-clock synchronous digital design evaluated across worst-case (slow corner) setup and best-case (fast corner) hold paths."
+      ]
+    },
+    {
+      "id": "dig_adc_dac_converters",
+      "subject": "digital_electronics",
+      "topic": "Mixed-Signal Interfaces",
+      "title": "ADC and DAC Architectures, Quantization, and ENOB",
+      "aliases": [
+        "adc dac",
+        "analog to digital",
+        "digital to analog",
+        "quantization noise",
+        "sqnr",
+        "enob",
+        "sar adc",
+        "r-2r ladder"
+      ],
+      "keywords": [
+        "adc",
+        "dac",
+        "quantization",
+        "sqnr",
+        "enob",
+        "sinad",
+        "sar",
+        "flash adc",
+        "delta sigma",
+        "r-2r",
+        "nyquist",
+        "aliasing",
+        "sample and hold"
+      ],
+      "symbols": [
+        {
+          "symbol": "Δ",
+          "meaning": "Quantization step size (1 LSB)",
+          "unit": "V",
+          "caseSensitive": true
+        },
+        {
+          "symbol": "ENOB",
+          "meaning": "Effective number of bits",
+          "caseSensitive": true
+        }
+      ],
+      "explanation": "ADCs convert continuous-time analog signals into N-bit codes via anti-alias filtering, sampling (f_s > 2 f_max per Nyquist), and quantization (step Δ = V_FS / 2^N). Flash ADCs are fastest (2^N − 1 comparators, high area/power), SAR ADCs balance speed/power/resolution via binary search, and delta-sigma ADCs trade oversampling plus noise shaping for high resolution at lower bandwidth. DACs reconstruct analog levels via binary-weighted or R-2R resistor ladders (requiring matched ratios, not extreme component range) followed by a reconstruction filter.",
+      "equations": [
+        {
+          "latex": "\\Delta = \\frac{V_{\\text{FS}}}{2^N}, \\quad \\text{SQNR}_{\\text{ideal}} \\approx 6.02N + 1.76\\text{ dB}",
+          "description": "Ideal quantization step and full-scale sinusoid SQNR",
+          "conceptualOnly": true
+        },
+        {
+          "latex": "\\text{ENOB} = \\frac{\\text{SINAD (dB)} - 1.76}{6.02}",
+          "description": "Effective number of bits from measured SINAD",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "bits",
+        "dB",
+        "V",
+        "mV",
+        "SPS",
+        "Hz"
+      ],
+      "physicalPrinciples": [
+        "Uniform mid-tread/mid-riser quantization, sampling theorem, and binary ratio weighting."
+      ],
+      "assumptionsAndLimitations": [
+        "6.02N + 1.76 dB assumes a full-scale coherent sinusoid, ideal uniform quantizer, and uncorrelated quantization error; real ADCs degrade due to DNL/INL, thermal noise, aperture jitter, and harmonic distortion."
+      ],
+      "commonMisconceptions": [
+        "Resolution (number of output bits N) does NOT guarantee equal accuracy (ENOB or INL/DNL).",
+        "Digital averaging cannot recover signal frequencies already aliased above f_s/2 before the anti-aliasing filter."
+      ],
+      "relatedConceptIds": [
+        "sig_continuous_discrete_periodic",
+        "emb_serial_interfaces"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch13_converters",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 13: Digital-Analog Conversion",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_13.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Band-limited input signal with anti-aliasing filter enforcing f_max < f_s/2 (Nyquist) within ADC full-scale input range."
+      ]
+    },
+    {
+      "id": "dig_memory_pld_fpga_basics",
+      "subject": "digital_electronics",
+      "topic": "Memory & Programmable Logic",
+      "title": "Digital Memory Technologies and Programmable Logic Basics",
+      "aliases": [
+        "sram dram flash",
+        "rom eeprom",
+        "fpga cpld",
+        "lookup table",
+        "lut fabric"
+      ],
+      "keywords": [
+        "sram",
+        "dram",
+        "flash",
+        "eeprom",
+        "rom",
+        "volatile",
+        "non-volatile",
+        "refresh",
+        "fpga",
+        "cpld",
+        "lut",
+        "pld",
+        "pal",
+        "pla"
+      ],
+      "explanation": "Volatile memories lose contents without power: SRAM stores bits in cross-coupled transistor latches (fast, lower density, no refresh, typical CPU caches), whereas DRAM stores charge on tiny capacitors (high density, requires periodic refresh and destructive-read writeback). Non-volatile memories (ROM, EEPROM, NOR/NAND Flash) retain data without power but impose slower writes and finite erase/write endurance cycles. Programmable logic arrays (PAL/PLA), CPLDs, and FPGAs implement arbitrary digital functions via configurable macrocells or lookup-table (LUT) + flip-flop fabrics and programmable interconnect; SRAM-based FPGAs reload configuration on power-up.",
+      "applicableUnits": [
+        "bytes",
+        "bits",
+        "ns",
+        "MHz"
+      ],
+      "physicalPrinciples": [
+        "Bistable static storage, dynamic capacitive charge storage, floating-gate non-volatile storage, and configurable truth-table fabrics."
+      ],
+      "assumptionsAndLimitations": [
+        "Memory endurance, retention time, and access latency depend heavily on process node, temperature, and error-correction coding (ECC)."
+      ],
+      "commonMisconceptions": [
+        "An FPGA does not execute sequential instructions like a CPU; its HDL describes parallel physical hardware configured in LUTs, registers, and routing."
+      ],
+      "relatedConceptIds": [
+        "dig_combinational_circuits",
+        "dig_vhdl_hdl_fundamentals",
+        "emb_mcu_architecture"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch15_memory",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 15: Digital Storage (Memory)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_15.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Digital storage or programmable fabric operating within rated supply voltage, timing, temperature, and endurance specifications."
+      ]
+    },
+    {
+      "id": "dig_vhdl_hdl_fundamentals",
+      "subject": "digital_electronics",
+      "topic": "Hardware Description Languages",
+      "title": "VHDL and Hardware Description Fundamentals",
+      "aliases": [
+        "vhdl fundamentals",
+        "hdl synthesis vs simulation",
+        "entity architecture",
+        "signal vs variable"
+      ],
+      "keywords": [
+        "vhdl",
+        "hdl",
+        "rtl",
+        "entity",
+        "architecture",
+        "process",
+        "signal",
+        "variable",
+        "std_logic",
+        "synthesis",
+        "testbench",
+        "delta cycle",
+        "inferred latch"
+      ],
+      "explanation": "VHDL describes hardware structure and behavior using an entity (external port interface) paired with one or more architectures (internal logic). Statements directly inside an architecture execute concurrently (modeling parallel wires/gates), while statements inside a process execute sequentially in simulation to describe combinational or clocked logic. Signals represent physical wires and update after delta cycles (or at process suspension/clock edge), whereas variables update immediately within a process. Synthesizable RTL uses a restricted subset mapped to gates and flip-flops; testbench constructs such as `wait for` and propagation `after` delays are simulation-only.",
+      "applicableUnits": [
+        "ns",
+        "ps",
+        "MHz"
+      ],
+      "physicalPrinciples": [
+        "Event-driven concurrent hardware modeling and register-transfer level (RTL) synthesis."
+      ],
+      "assumptionsAndLimitations": [
+        "Incomplete conditional assignments (`if`/`case` without covering all branches or defaults) inside combinational processes infer unintended level-sensitive latches. Always declare exact target tool/standard (VHDL-1993/2008)."
+      ],
+      "commonMisconceptions": [
+        "VHDL is NOT a sequential software program running line-by-line on a CPU; multiple concurrent assignments execute simultaneously in hardware.",
+        "Simulation `after 5 ns` clauses do NOT create physical 5 ns delay elements in synthesis."
+      ],
+      "relatedConceptIds": [
+        "dig_fsm_design_timing",
+        "dig_memory_pld_fpga_basics"
+      ],
+      "sources": [
+        {
+          "id": "frvhdl_ch1_8",
+          "title": "Free Range VHDL",
+          "authorOrOrg": "Bryan Mealy & Fabrizio Tappero",
+          "locator": "Core chapters: Entity/Architecture, Concurrent/Sequential Statements, Signals vs. Variables, FSMs",
+          "url": "https://github.com/fabriziotappero/Free-Range-VHDL-book",
+          "license": "CC BY-SA 3.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "RTL synthesis subset targeting synchronous digital hardware (IEEE Std 1076 VHDL-1993/2008 as supported by the synthesis tool)."
+      ]
+    },
+    {
+      "id": "emb_mcu_architecture",
+      "subject": "embedded_systems",
+      "topic": "Microcontroller Architecture",
+      "title": "Microcontroller Architecture: Buses, Memory Map, and Peripherals",
+      "aliases": [
+        "microcontroller architecture",
+        "harvard vs von neumann",
+        "memory mapped io",
+        "risc vs cisc"
+      ],
+      "keywords": [
+        "microcontroller",
+        "mcu",
+        "harvard",
+        "von neumann",
+        "alu",
+        "memory map",
+        "memory-mapped",
+        "volatile",
+        "risc",
+        "cisc",
+        "clock tree",
+        "prescaler",
+        "flash",
+        "sram"
+      ],
+      "explanation": "A microcontroller (MCU) integrates a CPU core (ALU, registers, control unit), non-volatile program memory (Flash), volatile data memory (SRAM), clock generation/distribution, and hardware peripherals on one chip. Von Neumann architectures share one bus for instructions and data (structural hazard risk), whereas Harvard architectures use separate instruction and data buses enabling simultaneous fetch and data access. Peripherals expose control/status/data registers in a fixed address space (memory-mapped I/O), requiring `volatile` access in C so the compiler does not optimize away hardware-driven reads or repeated writes.",
+      "applicableUnits": [
+        "MHz",
+        "KB",
+        "MB",
+        "bits",
+        "V"
+      ],
+      "physicalPrinciples": [
+        "Stored-program execution, bus bandwidth separation, and memory-mapped register control."
+      ],
+      "assumptionsAndLimitations": [
+        "Exact bus widths, wait states, cache behavior, endianness, and peripheral reset states depend on the specific MCU family and datasheet/reference manual."
+      ],
+      "commonMisconceptions": [
+        "Marking a variable `volatile` prevents compiler caching/reordering of that access, NOT race conditions across interrupts or CPU cores (atomicity/critical sections are still required)."
+      ],
+      "relatedConceptIds": [
+        "dig_memory_pld_fpga_basics",
+        "emb_gpio_interrupts_timers",
+        "emb_rtos_scheduling_concurrency"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch15_mcu_mem",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 15: Digital Storage (Memory Organization)",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_15.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        },
+        {
+          "id": "freertos_arch_overview",
+          "title": "Mastering the FreeRTOS Real Time Kernel",
+          "authorOrOrg": "Richard Barry / FreeRTOS",
+          "locator": "Ch. 1–2: Embedded Systems, Tasks, and Hardware Integration Foundations",
+          "url": "https://github.com/FreeRTOS/FreeRTOS-Kernel-Book",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Single-chip stored-program microcontroller executing compiled firmware over memory-mapped peripheral registers."
+      ]
+    },
+    {
+      "id": "emb_gpio_interrupts_timers",
+      "subject": "embedded_systems",
+      "topic": "Peripherals & Interrupts",
+      "title": "GPIO, Hardware Interrupts, Timers, and PWM Fundamentals",
+      "aliases": [
+        "gpio interrupts timers",
+        "isr latency",
+        "open drain push pull",
+        "pwm timer",
+        "watchdog"
+      ],
+      "keywords": [
+        "gpio",
+        "open drain",
+        "push pull",
+        "pull-up",
+        "debounce",
+        "interrupt",
+        "isr",
+        "nvic",
+        "interrupt latency",
+        "timer",
+        "prescaler",
+        "pwm",
+        "duty cycle",
+        "watchdog"
+      ],
+      "explanation": "GPIO pins configure as push-pull outputs (actively drive high and low), open-drain outputs (pull low or release high-Z; need pull-up resistor, safe for wired-AND buses like I²C), or high-impedance inputs (with pull-up/down to avoid floating logic states). Hardware interrupts preempt normal execution when an edge, timer, or peripheral flag asserts; ISRs must remain short, non-blocking, and defer heavy work to tasks/main loops while protecting shared data with atomic operations or critical sections. Timers divide the peripheral clock via prescalers for periodic ticks, input capture, output compare, PWM (duty cycle D = T_on / T), and watchdog reset recovery.",
+      "equations": [
+        {
+          "latex": "f_{\\text{tick}} = \\frac{f_{\\text{timer}}}{\\text{PSC} + 1}, \\quad D = \\frac{T_{\\text{on}}}{T}",
+          "description": "Zero-indexed timer prescaler tick rate and PWM duty cycle",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "Hz",
+        "MHz",
+        "ms",
+        "µs",
+        "%",
+        "V",
+        "mA"
+      ],
+      "physicalPrinciples": [
+        "Event-driven preemption, synchronous clock division, and average-value pulse-width modulation."
+      ],
+      "assumptionsAndLimitations": [
+        "Zero-indexed prescaler (PSC + 1) convention is common (e.g., ARM/STM32 timers) but verify exact register equations per MCU manual; observe per-pin and total-package current limits and ESD/overvoltage ratings."
+      ],
+      "commonMisconceptions": [
+        "Calling blocking delays or mutex-locking functions inside an ISR deadlocks or breaks real-time responsiveness; use ISR-safe APIs (e.g. `FromISR` variants) only.",
+        "A raw PWM pin does not output a smooth DC voltage without an appropriate low-pass filter or inductive load."
+      ],
+      "relatedConceptIds": [
+        "emb_mcu_architecture",
+        "emb_rtos_scheduling_concurrency"
+      ],
+      "sources": [
+        {
+          "id": "freertos_isr_timers",
+          "title": "Mastering the FreeRTOS Real Time Kernel",
+          "authorOrOrg": "Richard Barry / FreeRTOS",
+          "locator": "Ch. 6 (Interrupt Management) and Ch. 5 (Software Timer Management)",
+          "url": "https://github.com/FreeRTOS/FreeRTOS-Kernel-Book",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Logic-level signals within MCU I/O voltage, ESD, and per-pin/package current ratings; ISR code kept non-blocking and short."
+      ]
+    },
+    {
+      "id": "emb_serial_interfaces",
+      "subject": "embedded_systems",
+      "topic": "Communication Interfaces",
+      "title": "Embedded Serial Interfaces: UART, SPI, and I²C",
+      "aliases": [
+        "uart spi i2c",
+        "serial communication",
+        "i2c pull up",
+        "spi cpol cpha"
+      ],
+      "keywords": [
+        "uart",
+        "spi",
+        "i2c",
+        "iic",
+        "baud rate",
+        "cpol",
+        "cpha",
+        "mosi",
+        "miso",
+        "sclk",
+        "sda",
+        "scl",
+        "pull-up resistor",
+        "clock stretching",
+        "arbitration",
+        "ack"
+      ],
+      "explanation": "UART is point-to-point asynchronous serial (TX/RX, shared ground, agreed baud rate, start/stop/optional parity bits; tolerant of only a few percent clock mismatch). SPI is synchronous full-duplex (SCLK, MOSI, MISO, active-low CS per peripheral) using four clock polarity/phase modes (CPOL/CPHA), offering high speed without framing overhead but requiring extra chip-select wires. I²C is a synchronous half-duplex two-wire open-drain bus (SDA/SCL with pull-up resistors) supporting 7-/10-bit addressing, ACK/NACK bits, multi-controller arbitration, and clock stretching, trading speed and bus capacitance limits for minimal pin count.",
+      "applicableUnits": [
+        "bps",
+        "kbps",
+        "Mbps",
+        "kΩ",
+        "pF",
+        "V"
+      ],
+      "physicalPrinciples": [
+        "Asynchronous framing vs. source-synchronous clocking and open-drain wired-AND bus arbitration."
+      ],
+      "assumptionsAndLimitations": [
+        "Pull-up resistor sizing on I²C trades rise time (RC with bus capacitance) against sink current and low-level voltage margin; voltage-level mismatch (e.g., 3.3 V MCU vs. 5 V peripheral) requires level shifting or verified tolerant inputs."
+      ],
+      "commonMisconceptions": [
+        "SPI does NOT define a universal packet protocol or ACK bit—clock polarity/phase and chip-select behavior must match the target device datasheet.",
+        "Omitting external pull-up resistors on I²C prevents SDA/SCL from ever rising high."
+      ],
+      "relatedConceptIds": [
+        "emb_gpio_interrupts_timers",
+        "dig_counters_shift_registers"
+      ],
+      "sources": [
+        {
+          "id": "kuphaldt_vol4_ch14_serial",
+          "title": "Lessons In Electric Circuits, Vol. IV (Digital)",
+          "authorOrOrg": "Tony R. Kuphaldt",
+          "locator": "Ch. 14: Digital Communication",
+          "url": "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/DIGI_14.html",
+          "license": "CC BY 4.0",
+          "licenseCategory": "documentation_open_license",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Board-level or short-run digital serial links with shared ground reference, compatible logic voltage levels, and properly sized termination or I²C pull-ups."
+      ]
+    },
+    {
+      "id": "emb_rtos_scheduling_concurrency",
+      "subject": "embedded_systems",
+      "topic": "Real-Time Systems",
+      "title": "RTOS Scheduling, Priority Inversion, and Concurrency Primitives",
+      "aliases": [
+        "rtos scheduling",
+        "rate monotonic",
+        "priority inversion",
+        "mutex vs semaphore",
+        "freertos tasks"
+      ],
+      "keywords": [
+        "rtos",
+        "scheduler",
+        "preemptive",
+        "cooperative",
+        "rate monotonic",
+        "rms",
+        "priority inversion",
+        "priority inheritance",
+        "mutex",
+        "semaphore",
+        "queue",
+        "deadlock",
+        "stack overflow",
+        "tick"
+      ],
+      "explanation": "A Real-Time Operating System (RTOS) coordinates concurrent tasks with deterministic worst-case latency rather than maximum average throughput. Each task maintains its own stack and Task Control Block (TCB) across Running, Ready, Blocked, and Suspended states. Fixed-priority preemptive schedulers always execute the highest-priority Ready task; for n independent periodic tasks with deadlines equal to periods, Rate Monotonic Scheduling (RMS) guarantees schedulability if total CPU utilization satisfies the Liu-Layland sufficient bound U ≤ n(2^(1/n) − 1) (approaching ln 2 ≈ 69.3% as n → ∞). Use queues for data transfer, binary semaphores for signaling, and mutexes with priority inheritance for mutually exclusive resource access to prevent unbounded priority inversion.",
+      "equations": [
+        {
+          "latex": "U = \\sum_{i=1}^{n} \\frac{C_i}{T_i} \\le n\\left(2^{1/n} - 1\\right)",
+          "description": "RMS Liu-Layland sufficient schedulability bound (D_i = T_i, independent periodic tasks)",
+          "conceptualOnly": true
+        }
+      ],
+      "applicableUnits": [
+        "ms",
+        "µs",
+        "Hz",
+        "bytes",
+        "%"
+      ],
+      "physicalPrinciples": [
+        "Deterministic fixed-priority preemption and bounded blocking synchronization."
+      ],
+      "assumptionsAndLimitations": [
+        "The Liu-Layland bound is sufficient (not necessary): harmonic periods can reach 100% utilization, while context-switch overhead, ISR time, and blocking reduce actual schedulable margin."
+      ],
+      "commonMisconceptions": [
+        "A binary semaphore and a mutex are NOT interchangeable for shared resources because standard semaphores lack ownership and priority inheritance.",
+        "Real-time means predictable/bounded response within deadlines, not necessarily 'as fast as possible'."
+      ],
+      "relatedConceptIds": [
+        "emb_mcu_architecture",
+        "emb_gpio_interrupts_timers"
+      ],
+      "sources": [
+        {
+          "id": "freertos_scheduling_sync",
+          "title": "Mastering the FreeRTOS Real Time Kernel",
+          "authorOrOrg": "Richard Barry / FreeRTOS",
+          "locator": "Ch. 3 (Task Management), Ch. 4 (Queue Management), Ch. 7 (Resource Management)",
+          "url": "https://github.com/FreeRTOS/FreeRTOS-Kernel-Book",
+          "license": "CC BY-SA 4.0",
+          "licenseCategory": "documentation_sharealike",
+          "redistributionPermitted": true,
+          "aiIngestionPermitted": true,
+          "usageScope": "prompt_and_display",
+          "verifiedDate": "2026-12-25"
+        }
+      ],
+      "reviewStatus": "reviewed",
+      "contentVersion": "1.0.0",
+      "applicabilityConditions": [
+        "Deterministic fixed-priority preemptive RTOS kernel running bounded-WCET tasks with adequate per-task stack allocation."
+      ]
+    }
+  ]
+}

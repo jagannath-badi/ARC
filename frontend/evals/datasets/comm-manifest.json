@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "datasetVersion": "0.1.0-comm-draft",
+  "createdAt": "2026-12-01T00:00:00Z",
+  "splits": {
+    "dev": {
+      "split": "dev",
+      "path": "comm-dev.jsonl",
+      "sha256": "4a8a786608d2a06c5285e15f17827627f086c749a41d69dd99c2a2d57fd3ca39",
+      "caseCount": 10,
+      "schemaVersion": "1.0.0"
+    }
+  }
+}

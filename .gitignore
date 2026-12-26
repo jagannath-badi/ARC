@@ -7,9 +7,10 @@ __pycache__/
 venv/
 .venv/
 
-# Environment files
+# Environment files (allow sanitized template)
 .env
 .env.*
+!.env.example
 
 # OS files
 .DS_Store
@@ -29,6 +30,19 @@ Thumbs.db
 # Node / Frontend
 node_modules/
 frontend/dist/
+*.tsbuildinfo
 
-# Prompt references (local design documentation)
+# Generated evaluation reports & local scratch artifacts
+frontend/evals/reports/
+scratch/
+*.tmp
+*.log
+
+# Prompt references & local agent tooling (does not untrack already-tracked files)
 .arc-prompts/
+.agent/
+.claude/
+skills-lock.json
+
+# Frozen local design prototype
+arc-botanical-phase6.4.4.html

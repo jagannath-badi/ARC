@@ -1,32 +1,49 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), geolocation=(), microphone=(self), payment=(), usb=()"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/chat/stream",
       "destination": "/api/chat"
-    },
-    {
-      "source": "/api/vault/:match*",
-      "destination": "/api/vault"
-    },
-    {
-      "source": "/api/learn/:match*",
-      "destination": "/api/learn"
-    },
-    {
-      "source": "/api/auth/:match*",
-      "destination": "/api/auth"
-    },
-    {
-      "source": "/api/tts",
-      "destination": "/api/voice"
-    },
-    {
-      "source": "/api/stt",
-      "destination": "/api/voice"
-    },
-    {
-      "source": "/api/voices",
-      "destination": "/api/voice"
     },
     {
       "source": "/((?!api/).*)",
