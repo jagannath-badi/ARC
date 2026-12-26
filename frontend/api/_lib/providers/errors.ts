@@ -372,27 +372,48 @@ export function createLinkedTimeoutSignal(
   callerSignal?: AbortSignal
 ): LinkedDeadlineSignals {
   const controller = new AbortController();
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const timeoutController = new AbortController();
+  const timeoutSignal = timeoutController.signal;
+  let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const onTimeout = () => controller.abort(timeoutSignal.reason);
-  const onCallerAbort = () => controller.abort(callerSignal?.reason);
+  const clearDeadlineTimer = () => {
+    if (timeoutTimer !== undefined) {
+      clearTimeout(timeoutTimer);
+      timeoutTimer = undefined;
+    }
+  };
+
+  const onTimeout = () => {
+    clearDeadlineTimer();
+    controller.abort(timeoutSignal.reason);
+  };
+
+  const onCallerAbort = () => {
+    clearDeadlineTimer();
+    timeoutSignal.removeEventListener('abort', onTimeout);
+    controller.abort(callerSignal?.reason);
+  };
 
   if (callerSignal?.aborted) {
     controller.abort(callerSignal.reason);
   } else {
     callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
-  }
-
-  if (timeoutSignal.aborted) {
-    controller.abort(timeoutSignal.reason);
-  } else {
     timeoutSignal.addEventListener('abort', onTimeout, { once: true });
+    // Explicit referenced timer avoids Node 22 AbortSignal.timeout() unref'd early event-loop exit.
+    const delayMs = Number.isFinite(timeoutMs) ? Math.max(0, timeoutMs) : 0;
+    timeoutTimer = setTimeout(() => {
+      timeoutTimer = undefined;
+      timeoutController.abort(
+        new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+      );
+    }, delayMs);
   }
 
   return {
     signal: controller.signal,
     timeoutSignal,
     cleanup() {
+      clearDeadlineTimer();
       callerSignal?.removeEventListener('abort', onCallerAbort);
       timeoutSignal.removeEventListener('abort', onTimeout);
     },
