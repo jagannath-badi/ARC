@@ -109,36 +109,40 @@ Where the imported files carried embedded version/license metadata (`impeccable`
 
 | Historical Path(s) in `100e6ba` | Upstream Repository | License | Verification Basis | Copyright / Attribution Notice |
 | --- | --- | --- | --- | --- |
-| `.agent/skills/impeccable/` | https://github.com/pbakaus/impeccable | **Apache-2.0** | Embedded `version: 4.10.0`, `license: Apache 2.0`, script `VERSION: 0.1.27` + upstream `LICENSE` and `NOTICE.md` | Paul Bakaus / `pbakaus/impeccable` contributors (see `NOTICE.md` reproduction below) |
+| `.agent/skills/impeccable/` | https://github.com/pbakaus/impeccable | **Apache-2.0** | Embedded `version: 4.10.0`, `license: Apache 2.0`, script `VERSION: 0.1.27` + local upstream clone (`b49177d3...`) `LICENSE` and `NOTICE.md` | `Copyright 2025 Paul Bakaus` (see `NOTICE.md` reproduction below) |
 | `.agent/skills/impeccable/scripts/modern-screenshot.umd.js` | https://github.com/qq15725/modern-screenshot | **MIT** | Upstream `LICENSE` | `Copyright (c) 2021-present wxm` |
-| `.agent/skills/{brainstorming,receiving-code-review,systematic-debugging,test-driven-development,verification-before-completion,writing-plans}/` | https://github.com/obra/superpowers | **MIT** | Upstream `LICENSE` | `Copyright (c) 2025 Jesse Vincent` |
-| `.agent/skills/web-design-guidelines/` | https://github.com/vercel-labs/agent-skills (guidelines: https://github.com/vercel-labs/web-interface-guidelines) | **MIT** | Embedded `author: vercel`, `version: "1.1.0"` + upstream metadata *(note: `agent-skills` historically declared MIT in frontmatter/`package.json` without a root `LICENSE` file)* | Vercel, Inc. (`Copyright (c) 2026 Vercel, Inc.` per Vercel open-source notice) |
-| `.agent/skills/{clean-architecture,kent-beck-style}/` | https://github.com/nathankim0/clean-architecture-skills | **MIT** | Upstream repository license metadata *(exact historical commit copyright line not recorded locally)* | `nathankim0/clean-architecture-skills` contributors |
-| `.agent/skills/natural-talk/` | https://github.com/chengzhi-c/natural-talk | **MIT** | Upstream repository license & `CONTRIBUTING.md` *(exact historical commit copyright line not recorded locally)* | `chengzhi-c/natural-talk` contributors |
-| `.agent/skills/review-diff/` | https://github.com/itscloud0/ai-code-review-prompt | **MIT** | Upstream repository license metadata *(exact historical commit copyright line not recorded locally)* | `itscloud0/ai-code-review-prompt` contributors |
+| `.agent/skills/{brainstorming,receiving-code-review,systematic-debugging,test-driven-development,verification-before-completion,writing-plans}/` | https://github.com/obra/superpowers | **MIT** | Local upstream clone (`22f0b463...`, `v7.0.2`) `LICENSE` | `Copyright (c) 2025 Jesse Vincent` |
+| `.agent/skills/web-design-guidelines/` | https://github.com/vercel-labs/agent-skills (guidelines: https://github.com/vercel-labs/web-interface-guidelines) | **MIT** | Embedded `author: vercel`, `version: "1.1.0"` + local clone (`5a37a632...`) `README.md` (`## License` section declares `MIT`; **no root `LICENSE` file and no `license` field in `package.json`**) | Vercel (`author: vercel`; exact root `LICENSE` copyright line absent from clone) |
+| `.agent/skills/{clean-architecture,kent-beck-style}/` | https://github.com/nathankim0/clean-architecture-skills | **MIT** | Local upstream clone (`e27a49df...`) `LICENSE` | `Copyright (c) 2026` *(blank holder name upstream)* |
+| `.agent/skills/natural-talk/` | https://github.com/chengzhi-c/natural-talk | **MIT** | Local upstream clone (`9c0ac24d...`) `LICENSE` | `Copyright (c) 2026 Natural Talk Contributors` |
+| `.agent/skills/review-diff/` | https://github.com/itscloud0/ai-code-review-prompt | **MIT** | Local upstream clone (`1ae1ad3f...`) `LICENSE` | `Copyright (c) 2026 Ilia Sorokin` |
 
 ### 6.2 Upstream `NOTICE.md` Contents — `pbakaus/impeccable`
 
-Reproduced from upstream `https://github.com/pbakaus/impeccable/blob/main/NOTICE.md`:
+Reproduced from upstream `https://github.com/pbakaus/impeccable/blob/main/NOTICE.md` (local clone `b49177d3...`):
 
 > This project includes content derived from third-party work, used under the terms of its original license.
 >
 > **Platform Design Skills**
 > The `skill/reference/ios.md` and `skill/reference/android.md` platform reference files are distilled from ehmo's `platform-design-skills` (Apple Human Interface Guidelines and Material Design 3 rules), rewritten in Impeccable's voice.
-> Original work: https://github.com/ehmo/platform-design-skills
+> **Original work:** https://github.com/ehmo/platform-design-skills
+> **Original license:** MIT
+> **Author:** ehmo
+
+*(Note: Upstream `NOTICE.md` also lists two browser-extension items — Albert Sans / Alumni Sans fonts under SIL OFL 1.1 in `extension/fonts/` and DuckDuckGo `autoconsent` under MPL-2.0 in `extension/walks/consent-rules.js`. Neither `extension/` path was present inside historical commit `100e6ba:.agent/skills/impeccable/`.)*
 
 ### 6.3 Gitlink-Only References in Historical Commit `100e6ba` (No Source Files Redistributed)
 
 The following two entries were stored solely as Git `160000` gitlink commit hashes without a `.gitmodules` file; **no upstream source files** were stored in ARC's Git history:
 
-| Historical Path in `100e6ba` | Gitlink Commit Hash | Upstream Repository | Upstream License |
+| Historical Path in `100e6ba` | Gitlink Commit Hash | Upstream Repository | Upstream License & Copyright (Local Clone) |
 | --- | --- | --- | --- |
-| `.agent/skills/taste-skill` | `f6b76575f949707b4e3c37cd86cb44b0b98643e8` | https://github.com/Leonxlnx/taste-skill | MIT |
-| `.agent/skills/ui-ux-pro-max-skill` | `f76d1653d7467fc11fb9d9d79295a421c92ab958` | https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | MIT |
+| `.agent/skills/taste-skill` | `f6b76575f949707b4e3c37cd86cb44b0b98643e8` *(exact local clone match)* | https://github.com/Leonxlnx/taste-skill | MIT — `Copyright (c) 2026 Leonxlnx` |
+| `.agent/skills/ui-ux-pro-max-skill` | `f76d1653d7467fc11fb9d9d79295a421c92ab958` *(hash not in local clone `6ec2bb58...`)* | https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | MIT — `Copyright (c) 2024 Next Level Builder` |
 
-### 6.4 Unmarked Historical Entry (Ownership Not Claimed)
+### 6.4 Unresolved Historical Entry (Ownership Not Claimed)
 
-- `.claude/skills/prompt-audit/` (5 files in `100e6ba`, removed from `v0.1.0-alpha.1` release tree): No external upstream source or license header was found in the repository. ARC does **not** claim authorship, copyright ownership, or MIT licensing over these files without explicit supporting evidence or owner confirmation.
+- `.claude/skills/prompt-audit/` (5 files in `100e6ba`, removed from `v0.1.0-alpha.1` release tree): **Provenance remains explicitly unresolved.** A scan of 85,100 files in the local `Ai-skills-library` found **0** exact SHA-256 matches and **0** exact phrase matches (the filename match `anthropics/skills` `claude-api/shared/prompt-audit.md` is unrelated). No `LICENSE`, `NOTICE`, or author header exists inside the 5 files. ARC does **not** claim owner authorship, copyright ownership, or complete retrospective licensing clearance for these files.
 
 ### 6.5 Full License Texts for Historical Tooling
 
